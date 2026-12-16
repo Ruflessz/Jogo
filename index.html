@@ -1097,7 +1097,8 @@
     </div>
 
     <div class="top-actions hud">
-      <button type="button" class="top-btn" data-sound aria-label="Alternar som">Som: ON</button>
+      <button type="button" class="top-btn" data-full>Tela cheia</button>
+        <button type="button" class="top-btn" data-sound aria-label="Alternar som">Som: ON</button>
       <button type="button" class="top-btn" id="menubtn" data-go="menu">Menu</button>
     </div>
 
@@ -1130,7 +1131,8 @@
 
     <!-- Menu principal -->
     <section class="screen" id="menu" aria-label="Menu principal">
-      <div class="menu-top"><button type="button" class="top-btn" data-sound aria-label="Alternar som">Som: ON</button></div>
+      <div class="menu-top"><button type="button" class="top-btn" data-full>Tela cheia</button>
+        <button type="button" class="top-btn" data-sound aria-label="Alternar som">Som: ON</button></div>
       <div class="title-wrap"><h1>Build<span class="st">✦</span>06</h1><span class="ver-tag">Nicho Edition</span></div>
       <div class="docks">
         <nav class="dock dock-l" aria-label="Coleção">
@@ -5934,6 +5936,28 @@
       soundBtns.forEach(b => b.addEventListener('click', () => { sfx.toggle(); syncSoundBtns(); }));
       syncSoundBtns();
       addEventListener('pointerdown', () => sfx.unlock(), { once: true });
+
+      /* ===== Tela cheia ===== */
+      const fsEl = () => document.fullscreenElement || document.webkitFullscreenElement;
+      const fsReq = document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen;
+      const fsBtns = [...document.querySelectorAll('[data-full]')];
+      const standalone = matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches || navigator.standalone;
+      const syncFs = () => fsBtns.forEach(b => { b.textContent = fsEl() ? 'Sair da tela cheia' : 'Tela cheia'; });
+      function fsHelp(b) {
+        b.textContent = 'Use "Adicionar à Tela de Início"';
+        setTimeout(syncFs, 3500);
+      }
+      fsBtns.forEach(b => {
+        if (standalone && !fsReq) b.hidden = true;
+        b.addEventListener('click', () => {
+          sfx.ui();
+          if (fsEl()) { (document.exitFullscreen || document.webkitExitFullscreen).call(document); return; }
+          if (!fsReq) return fsHelp(b);
+          Promise.resolve(fsReq.call(document.documentElement)).catch(() => fsHelp(b));
+        });
+      });
+      document.addEventListener('fullscreenchange', syncFs);
+      document.addEventListener('webkitfullscreenchange', syncFs);
 
       function fighterIcon(id) {
         const c = ROSTER[id].color;
