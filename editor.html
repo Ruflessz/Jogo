@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Editor de notícias</title>
+<style>:root{color-scheme:dark}body{font:15px system-ui;background:#0d1018;color:#eee;max-width:560px;margin:auto;padding:16px}input,select,textarea,button{font:inherit;width:100%;box-sizing:border-box;padding:9px;margin:4px 0;background:#171d2b;color:#eee;border:1px solid #333d55;border-radius:6px}li{margin:6px 0}li button{width:auto;margin-left:6px;padding:3px 8px}img{max-width:100%}</style></head>
+<body>
+<h1>Notícias do jogo</h1>
+<ul id="lista"></ul>
+<select id="tipo"><option value="evento">Evento</option><option value="patch">Patch notes</option><option value="banner">Banner</option><option value="aviso">Aviso</option></select>
+<input id="titulo" placeholder="Título">
+<textarea id="texto" rows="3" placeholder="Texto"></textarea>
+<textarea id="itens" rows="3" placeholder="Itens do patch, um por linha"></textarea>
+<input id="imagem" placeholder="Imagem: arquivo.png ou link https">
+<img id="previa" alt="">
+<label>Início <input id="inicio" type="date"></label><label>Fim <input id="fim" type="date"></label>
+<input id="banner" placeholder="Id do banner para o botão Invocar (opcional)">
+<button id="add">Adicionar notícia</button>
+<input id="versao" placeholder="Versão do jogo">
+<button id="baixar">Baixar config.json</button>
+<script>
+const $ = id => document.getElementById(id), campos = ['tipo', 'titulo', 'texto', 'itens', 'imagem', 'inicio', 'fim', 'banner'];
+let cfg = { versao: '1.0.0', noticias: [], banners: [] };
+function listar() {
+  $('lista').textContent = '';
+  cfg.noticias.forEach((n, i) => {
+    const li = document.createElement('li');
+    li.textContent = n.titulo || n.title;
+    [['Editar', () => { campos.forEach(c => $(c).value = c === 'itens' ? (n.itens || []).join('\n') : n[c] || (c === 'tipo' ? 'aviso' : '')); cfg.noticias.splice(i, 1); listar(); }],
+     ['Excluir', () => { if (confirm('Excluir esta notícia?')) { cfg.noticias.splice(i, 1); listar(); } }]].forEach(([t, f]) => {
+      const b = document.createElement('button'); b.textContent = t; b.onclick = f; li.append(b);
+    });
+    $('lista').append(li);
+  });
+}
+$('imagem').oninput = () => { $('previa').src = $('imagem').value; };
+$('add').onclick = () => {
+  if (!$('titulo').value.trim()) return alert('Escreva um título.');
+  const n = { id: 'n' + Date.now() };
+  campos.forEach(c => { const v = $(c).value.trim(); if (v) n[c] = c === 'itens' ? v.split('\n').filter(Boolean) : v; });
+  cfg.noticias.unshift(n);
+  campos.slice(1).forEach(c => $(c).value = '');
+  listar();
+};
+$('baixar').onclick = () => {
+  cfg.versao = $('versao').value.trim() || cfg.versao;
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(cfg, null, 2)], { type: 'application/json' }));
+  a.download = 'config.json'; a.click();
+};
+fetch('config.json', { cache: 'no-store' }).then(r => r.json()).then(j => { cfg = { banners: [], ...j, noticias: j.noticias || j.announcements || [] }; delete cfg.announcements; }).catch(() => {}).finally(() => { $('versao').value = cfg.versao || ''; listar(); });
+</script>
+</body></html>

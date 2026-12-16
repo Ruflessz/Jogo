@@ -1,36 +1,67 @@
 {
-  "version": 1,
-  "_ajuda": "Este arquivo é lido pelo jogo a cada ~10 min. Campos que começam com _ são ignorados (use como comentário). Datas: AAAA-MM-DD (fim inclui o dia todo, horário de Brasília) ou AAAA-MM-DDTHH:MM. Sem start/end = sempre ativo. Mantenha o MESMO id para um banner que volta (rerun), assim o pity é preservado.",
-  "announcements": [
+  "versao": "1.0.0",
+  "noticias": [
     {
-      "id": "boas-vindas-2026-12",
-      "title": "Novidades em tempo real",
-      "text": "O Marinheira agora recebe avisos e banners novos direto da internet, sem precisar baixar nada.\nSe aparecer 'Nova versão disponível', toque em Atualizar.",
-      "start": "2026-12-16",
-      "end": "2026-12-30"
-    },
-    {
-      "id": "reawake-silver-dez-2026",
-      "title": "Banner Reawake no ar",
-      "text": "Silver (Atacante Reawake) está em destaque no banner Reawake até 30/12. Chance aumentada de sair no 5★!",
-      "start": "2026-12-16",
-      "end": "2026-12-30"
+      "id": "v1-0-0",
+      "tipo": "patch",
+      "titulo": "Versão 1.0.0",
+      "texto": "O que mudou:",
+      "itens": [
+        "Tela de carregamento com verificação de atualizações",
+        "Noticiário com patch notes e imagens",
+        "Taxas, histórico e botão Pular no gacha",
+        "Opções gráficas"
+      ],
+      "inicio": "2026-12-16"
     }
   ],
   "banners": [
-    { "id": "praga", "title": "Banner: Praga", "tab": "Praga (DoT)", "desc": "Time de DoT", "pool": ["iri", "nox"] },
-    { "id": "corrente", "title": "Banner: Corrente", "tab": "Corrente (Chain)", "desc": "Time de Chain / Quickswap", "pool": ["zah", "lyr", "kai"] },
+    {
+      "id": "praga",
+      "title": "Banner: Praga",
+      "tab": "Praga (DoT)",
+      "desc": "Time de DoT",
+      "pool": [
+        "iri",
+        "nox"
+      ]
+    },
+    {
+      "id": "corrente",
+      "title": "Banner: Corrente",
+      "tab": "Corrente (Chain)",
+      "desc": "Time de Chain / Quickswap",
+      "pool": [
+        "zah",
+        "lyr",
+        "kai"
+      ]
+    },
     {
       "id": "reawake",
       "title": "Banner: Reawake",
       "tab": "Reawake (Silver)",
       "desc": "Reawake · Ruptura, Crítico & Bombas",
-      "pool": ["sil", "kit"],
-      "featured": ["sil"],
+      "pool": [
+        "sil",
+        "kit"
+      ],
+      "featured": [
+        "sil"
+      ],
       "start": "2026-12-16",
       "end": "2026-12-30",
       "rerun": false
     },
-    { "id": "nicho", "title": "Banner: Nicho", "tab": "Nicho (Suporte/Debuff)", "desc": "Suporte & Debuff/Sub-DPS", "pool": ["vel", "mir"] }
+    {
+      "id": "nicho",
+      "title": "Banner: Nicho",
+      "tab": "Nicho (Suporte/Debuff)",
+      "desc": "Suporte & Debuff/Sub-DPS",
+      "pool": [
+        "vel",
+        "mir"
+      ]
+    }
   ]
 }
