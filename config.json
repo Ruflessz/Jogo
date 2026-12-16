@@ -2,6 +2,38 @@
   "versao": "1.0.0",
   "noticias": [
     {
+      "id": "n1797460504935",
+      "tipo": "patch",
+      "titulo": "Atualização de Balanceamento: Silver e Atacante",
+      "texto": "Saudações, jogadores!\n\nNesta atualização, o foco está em dois combatentes da linha de frente: Silver, o Atacante Reawake, e o Atacante. Nosso objetivo é valorizar lutas bem construídas, em que cada golpe aproxima o time de números cada vez maiores.\n\nSilver recompensa o planejamento: aplique debuffs, ative o Reawake e libere as versões aprimoradas das habilidades. O Atacante mantém um estilo direto, com crescimento constante e uma finalização de alto impacto.\n\nConfira abaixo os detalhes de cada kit. Boa sorte nos modos de jogo!",
+      "itens": [
+        "SILVER, ATACANTE REAWAKE",
+        "Superação: cada golpe concede 1 acúmulo de +30% de dano, até 3.000 acúmulos",
+        "Superação: o dano de Silver ignora o teto de dano",
+        "Passiva: a partir de 2 debuffs, ganha 20% de taxa e dano crítico por debuff, até 100%",
+        "Estocada: aplica Ruptura e prepara o alvo para o restante do combo",
+        "Duplo Corte: dois golpes de alto dano bruto",
+        "Reawake: +600% de taxa crítica por 12 segundos",
+        "Durante o Reawake: Chuva de Lâminas e Dança da Lâmina elevam o potencial do combo",
+        "ATACANTE",
+        "Superação: cada golpe concede 1 acúmulo de +8% de dano, até 3.000 acúmulos",
+        "Superação: o dano do Atacante ignora o teto de dano",
+        "Corte Triplo: três cortes em sequência, com recarga de 2 segundos",
+        "Meteoro: salto com dano em área, com recarga de 3,5 segundos",
+        "Lâmina do Fim: oito cortes seguidos de um poderoso golpe final",
+        "DICAS DE COMBATE",
+        "Com Silver, leve aliados que apliquem debuffs antes de ativar o Reawake",
+        "Com o Atacante, mantenha os golpes constantes para acumular Superação antes da finalização"
+      ],
+      "imagem": "https://cdn.discordapp.com/attachments/1230627395590160536/1582888391559745566/Novo_projeto_16_41BC068.png?ex=6b246331&is=6b2311b1&hm=4b001796c9a96b35abe03d9b4b35dbd3c91a3e5560fa4e6265eeb8d2512c326a&",
+      "inicio": "2026-12-16",
+      "fim": "2026-12-31",
+      "banner": "reawake"
+    }
+  ],
+  "banners": []
+   }
+    {
       "id": "v1-0-0",
       "tipo": "patch",
       "titulo": "Versão 1.0.0",
