@@ -947,6 +947,8 @@
     .rsum div { background: var(--panel); border: 1px solid var(--line); border-radius: 4px; padding: 10px 12px; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
     .rsum span { font-size: 10px; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
     .rsum b { font: 400 19px var(--display); color: var(--buf); overflow-wrap: anywhere; }
+    #build > * { flex-shrink:0; }
+    .btabs { min-height:max-content; }
     #rList { width: 100%; max-width: 560px; display: flex; flex-direction: column; gap: 6px; }
     .rrow { display: flex; align-items: center; gap: 10px; padding: 8px 10px; background: var(--panel); border: 1px solid var(--line-soft); border-radius: 4px; }
     .rrow svg { width: 30px; height: 30px; flex: none; }
@@ -967,56 +969,57 @@
     #game.run .stats, #game.run .top-actions { top: calc(max(10px, env(safe-area-inset-top, 0px)) + 40px); }
     #game.run #comboBox { top: calc(max(10px, env(safe-area-inset-top, 0px)) + 92px); }
     #game.run .hint { top: 178px; }
-    /* ===== Build 06: menu ===== */
-    #menu { align-items: flex-start; padding-left: clamp(22px, 8vw, 90px); background: radial-gradient(ellipse at 78% 55%, rgba(150, 16, 40, .55), rgba(40, 4, 14, .35) 45%, rgba(4, 3, 8, .0) 72%); }
-    #menu::after { content: 'v06 · nicho'; position: absolute; left: 14px; bottom: 10px; font-size: 10px; letter-spacing: .12em; color: #5b5f78; }
-    #menu .menu-top { position: absolute; top: 12px; right: 12px; width: auto; }
-    #menu .title-wrap { align-items: flex-start; text-align: left; margin-top: 7vh; }
-    #menu h1 { font-style: normal; color: #ff4257; letter-spacing: .06em; text-shadow: 0 3px 0 #3a0510, 0 0 26px rgba(255, 40, 70, .45); }
-    #menu h1 .st { color: #ffd98a; font-size: .8em; margin: 0 .08em; text-shadow: 0 0 18px rgba(255, 200, 110, .9); display: inline-block; transform: translateY(-.06em); }
-    #menu .ver-tag { border: 0; background: none; color: #ff8a98; padding: 0; letter-spacing: .4em; font-size: 10px; margin-left: 4px; }
-    #menu .spacer { flex: .6; }
-    #menu .menu-btns { width: auto; gap: 2px; margin-bottom: 8vh; }
-    #menu .menu-btns .big { width: auto; min-width: 190px; background: none !important; border: 0 !important; box-shadow: none !important; border-radius: 0;
-      font-size: clamp(22px, 5.4vw, 30px); font-weight: 600; text-transform: none; letter-spacing: .02em; color: #8d9bc4; padding: 4px 8px 4px 38px; min-height: 46px; position: relative; justify-content: flex-start; }
-    #menu .menu-btns .big::before { content: '◈'; position: absolute; left: 8px; width: auto; font-size: 18px; color: #ff4257; opacity: 0; transition: opacity .15s, transform .15s; transform: translateX(-6px); }
-    #menu .menu-btns .big.primary, #menu .menu-btns .big:hover, #menu .menu-btns .big:focus-visible { color: #fff; }
-    #menu .menu-btns .big.primary::before, #menu .menu-btns .big:hover::before, #menu .menu-btns .big:focus-visible::before { opacity: 1; transform: none; }
-    #menu .menu-btns .big:active { transform: translateX(4px); }
-    /* ===== Build 06: menu (ajustes) e detalhes ===== */
-    #menu .menu-btns { flex-direction: column !important; flex-wrap: nowrap !important; width: auto !important; }
-    #menu .menu-btns .big { flex: none !important; }
-    @media (max-height: 540px) and (orientation: landscape) {
-      #menu .title-wrap { margin-top: 2vh; }
-      #menu h1 { font-size: 34px; }
-      #menu .spacer { flex: .15; }
-      #menu .menu-btns { margin-bottom: 2vh; gap: 0; }
-      #menu .menu-btns .big { min-height: 32px; font-size: 20px; padding-top: 0; padding-bottom: 0; }
+    /* ===== Menu novo ===== */
+    #menu { --peri:#7d93f0; --ink:#0b0d18; gap:0; align-items:stretch; overflow:hidden; background:linear-gradient(transparent 62%, rgba(5,6,12,.85)); }
+    #menu .menu-top { position:absolute; top:max(12px,env(safe-area-inset-top,0px)); right:12px; width:auto; }
+    #menu .title-wrap { align-items:flex-start; margin-top:4px; }
+    #menu h1 { font-size:clamp(28px,8vw,42px); color:#fff; text-shadow:3px 3px 0 var(--peri); }
+    #menu h1 .st { color:#ffd98a; }
+    #menu .ver-tag { border:0; font-size:12px; letter-spacing:.12em; color:#c4ceff; }
+    .docks { margin-top:auto; display:grid; grid-template-columns:minmax(0,1.1fr) minmax(0,1fr); gap:12px; align-items:end; }
+    .dock { display:flex; flex-direction:column; gap:7px; }
+    .mbtn { display:flex; flex-direction:column; justify-content:center; min-height:48px; padding:5px 18px 5px 12px; border:0; background:rgba(11,13,24,.93); color:#fff; text-align:left; cursor:pointer; box-shadow:inset 4px 0 0 var(--peri); clip-path:polygon(0 0,100% 0,calc(100% - 12px) 100%,0 100%); }
+    .mbtn b { font-size:18px; line-height:1.1; }
+    .mbtn small { font-size:11px; color:var(--muted); }
+    .dock-r .mbtn { text-align:right; padding:5px 12px 5px 18px; box-shadow:inset -4px 0 0 var(--peri); clip-path:polygon(12px 0,100% 0,100% 100%,0 100%); }
+    .dock-r .mbtn.main { min-height:112px; background:#fff; color:var(--ink); box-shadow:inset -8px 0 0 var(--atk); }
+    .mbtn.main b { font:400 clamp(18px,5.4vw,26px)/1.1 var(--display); text-transform:uppercase; }
+    .mbtn.main small { color:#4a5170; font-size:12px; }
+    .mbtn:disabled { opacity:.45; }
+    .mbtn:active, .newscard:active { transform:scale(.97); }
+    .mbtn:focus-visible, .newscard:focus-visible { outline:0; box-shadow:inset 0 0 0 3px #ffd98a; }
+    .mlink { align-self:flex-end; background:none; border:0; color:#c4ceff; font-size:13px; text-decoration:underline; padding:6px 4px; }
+    .newscard { position:relative; height:136px; padding:0; overflow:hidden; border:2px solid #fff; border-radius:12px; color:#fff; cursor:pointer; background:linear-gradient(165deg,#3f7fe0,#9fd4ff 55%,#24305f); }
+    .newscard canvas { position:absolute; inset:0; width:100%; height:100%; }
+    .newscard .nk { position:absolute; top:6px; left:8px; font-size:12px; font-weight:700; text-shadow:0 1px 4px #000; }
+    .newscard #annBadge { position:absolute; top:6px; right:6px; }
+    .newscard strong, .ncard h3 { font:italic 800 25px/1.1 "Bodoni Moda",serif; text-shadow:0 2px 0 #2a2f6b,0 0 12px rgba(20,20,70,.8); }
+    .newscard strong { position:absolute; left:4px; right:4px; bottom:30px; }
+    .ncta { position:absolute; left:12px; right:12px; bottom:6px; border-radius:3px; background:#fff3d2; color:#27305c; font-size:13px; font-weight:700; line-height:21px; }
+    #news { background:var(--bg); }
+    #game[data-screen="news"] #news { display:flex; }
+    #news > * { flex-shrink:0; }
+    #newsList { width:100%; max-width:560px; display:flex; flex-direction:column; gap:14px; }
+    .ncard { border-radius:12px; overflow:hidden; border:1px solid var(--line); background:var(--panel); }
+    .ncard canvas { display:block; width:100%; height:170px; background:linear-gradient(165deg,#3f7fe0,#9fd4ff 60%,#24305f); }
+    .ncard div { padding:12px 14px; }
+    .ncard h3 { margin:0 0 4px; }
+    .ncard p { margin:0 0 10px; font-size:14px; line-height:1.4; color:#c7cfe4; white-space:pre-line; }
+    @media (orientation:landscape) {
+      .docks { grid-template-columns:230px 1fr 220px; }
+      .dock-r { grid-column:3; }
     }
-    .card .inf-btn { margin-left: auto; flex: none; width: 26px; height: 26px; border-radius: 50%; border: 1.5px solid var(--c); color: var(--c); display: grid; place-items: center; font: 700 14px/1 serif; font-style: italic; cursor: pointer; align-self: center; }
-    #uinfo { position: absolute; inset: 0; z-index: 60; background: #06050b; display: none; flex-direction: column; padding: 14px; overflow-y: auto; }
-    #uinfo.open { display: flex; }
-    #uinfo .uh { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
-    #uinfo .uh svg { width: 44px; height: 44px; }
-    #uinfo h3 { margin: 0; font-size: 22px; color: var(--c); }
-    #uinfo .role { font-size: 12px; color: var(--muted); }
-    #uinfo .ust { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
-    #uinfo .ust span { font-size: 11px; padding: 3px 9px; border-radius: 999px; border: 1px solid var(--line); color: #cfd6ea; }
-    #uinfo .sk { border-left: 3px solid var(--c); background: rgba(255,255,255,.04); border-radius: 4px; padding: 8px 10px; margin-bottom: 8px; }
-    #uinfo .sk b { display: block; font-size: 14px; color: #fff; }
-    #uinfo .sk em { font-style: normal; font-size: 10px; letter-spacing: .1em; text-transform: uppercase; color: var(--c); }
-    #uinfo .sk p { margin: 4px 0 0; font-size: 12px; line-height: 1.45; color: #c3cbdd; }
-    #uinfo .back { align-self: flex-start; margin-bottom: 8px; }
-    /* ===== Build 06: seleção de time do boss ===== */
-    .pkbox { width: 100%; max-width: 560px; display: flex; flex-direction: column; gap: 10px; flex: 1; min-height: 0; overflow-y: auto; }
-    .pkslots { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-    .pkroster { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-    #bosspick .foot { width: 100%; max-width: 560px; }
-    #bosspick .mnote b { color: #fff; }
-    /* ===== Build 05: Silver ===== */
-    .banner-tabs { grid-template-columns: repeat(2, 1fr); }
-    .btab { font-size: 11px; padding: 8px 4px; line-height: 1.15; letter-spacing: 0.02em; }
-    .gauge .sv1 i.on { background: #ff5a47; box-shadow: 0 0 6px rgba(255, 90, 71, 0.65); }
+    @media (orientation:landscape) and (max-height:540px) {
+      #menu .title-wrap { margin-top:-6px; }
+      #menu h1 { font-size:26px; }
+      .dock { gap:4px; }
+      .newscard { height:104px; }
+      .mbtn { min-height:38px; padding-top:2px; padding-bottom:2px; }
+      .mbtn b { font-size:15px; }
+      .mbtn small { display:none; }
+      .dock-r .mbtn.main { min-height:88px; }
+      .mlink { padding:2px; }
+    }
     .gauge .sv2 i.on { background: var(--sil); box-shadow: 0 0 6px rgba(207, 216, 236, 0.75); }
     .gauge .kb1 i.on { background: #ff9a3d; box-shadow: 0 0 6px rgba(255, 154, 61, 0.7); }
     .gauge .kb2 i.on { background: var(--kit); box-shadow: 0 0 6px rgba(47, 214, 181, 0.7); }
@@ -1127,24 +1130,27 @@
 
     <!-- Menu principal -->
     <section class="screen" id="menu" aria-label="Menu principal">
-      <div class="menu-top">
-        <button type="button" class="top-btn" id="annBtn" hidden>Avisos <span id="annBadge" hidden></span></button>
-        <button type="button" class="top-btn" data-sound aria-label="Alternar som">Som: ON</button>
+      <div class="menu-top"><button type="button" class="top-btn" data-sound aria-label="Alternar som">Som: ON</button></div>
+      <div class="title-wrap"><h1>Build<span class="st">✦</span>06</h1><span class="ver-tag">Nicho Edition</span></div>
+      <div class="docks">
+        <nav class="dock dock-l" aria-label="Coleção">
+          <button type="button" class="newscard" id="annBtn"><canvas id="newsCv"></canvas><span class="nk">Noticiário</span><span id="annBadge" hidden></span><strong id="newsName">Novidades</strong><span class="ncta">Ver novidades</span></button>
+          <button type="button" class="mbtn " data-go="gacha"><b>Invocar</b><small>Banners ativos</small></button>
+          <button type="button" class="mbtn " data-go="build"><b>Builds</b><small>Peças e núcleos</small></button>
+          <button type="button" class="mbtn " data-go="team"><b>Unidades</b><small>Monte o time</small></button>
+        </nav>
+        <nav class="dock dock-r" aria-label="Jogar">
+          <button type="button" class="mbtn main" data-go="modes"><b>Modos principais</b><small>Enfrente os bosses</small></button>
+          <button type="button" class="mbtn " data-go="play"><b>Treino</b><small>Teste seu time</small></button>
+          <button type="button" class="mbtn " data-go="options"><b>Opções</b><small>Ajustes do jogo</small></button>
+          <button type="button" class="mlink" data-go="credits">Créditos</button>
+        </nav>
       </div>
-      <div class="title-wrap">
-        <h1>Build<span class="st">✦</span>06</h1>
-        <span class="ver-tag">NICHO EDITION</span>
-      </div>
-      <div class="spacer"></div>
-      <nav class="menu-btns" aria-label="Navegação principal">
-        <button type="button" class="big primary" data-go="modes" data-n="01">Iniciar</button>
-        <button type="button" class="big" data-go="play" data-n="02">Treino</button>
-        <button type="button" class="big" data-go="gacha" data-n="03">Invocar</button>
-        <button type="button" class="big" data-go="team" data-n="04">Unidades</button>
-        <button type="button" class="big" data-go="build" data-n="05">Build</button>
-        <button type="button" class="big" data-go="options" data-n="06">Opções</button>
-        <button type="button" class="big" data-go="credits" data-n="07">Créditos</button>
-      </nav>
+    </section>
+
+    <section class="screen" id="news" aria-label="Noticiário">
+      <header><button type="button" class="back" data-go="menu">Voltar</button><h2>Noticiário</h2><span></span></header>
+      <div id="newsList"></div>
     </section>
 
     <!-- Tela de Invocação (Gacha) -->
@@ -5809,11 +5815,24 @@
         const g = ctx.createRadialGradient(W * 0.74, H * 0.58, 10, W * 0.74, H * 0.58, Math.max(W, H) * 0.62);
         g.addColorStop(0, 'rgba(190, 28, 52, 0.62)'); g.addColorStop(0.5, 'rgba(90, 10, 30, 0.38)'); g.addColorStop(1, 'rgba(7, 5, 11, 0)');
         ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
-        view.s = clamp(Math.min(W / 9, H / 11), 30, 80);
-        view.x = -(W * 0.22) / view.s; view.y = 0; view.z = 0; view.oy = 0.8;
+        const land = W > H;
+        view.s = land ? clamp(Math.min(W / 14, H / 7), 30, 80) : clamp(Math.min(W / 6, H / 12), 30, 80);
+        view.x = 0; view.y = 0; view.z = 0; view.oy = land ? 0.72 : 0.5;
+        const top = H * (land ? 0.1 : 0.17), bot = H * view.oy + view.s * 0.5;
+        ctx.fillStyle = '#6178d8';
+        poly(ctx, [[0, top + 40], [W, top], [W, bot - 30], [0, bot + 10]]); ctx.fill();
+        ctx.fillStyle = 'rgba(255,255,255,.18)';
+        for (let x = 10; x < W; x += 14) for (let y = top + 46; y < top + 110; y += 14) ctx.fillRect(x, y, 2, 2);
+        const lead = save.team[1] || save.team[0];
+        if (lead) {
+          ctx.save(); ctx.translate(W - (land ? 250 : 34), (top + bot) / 2); ctx.rotate(Math.PI / 2);
+          ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = 'rgba(11,13,24,.85)';
+          ctx.font = '64px Bungee, "Arial Black", sans-serif';
+          ctx.fillText(ROSTER[lead].short.toUpperCase(), 0, 0, bot - top - 40); ctx.restore();
+        }
         const n = save.team.length;
         save.team.forEach((id, i) => {
-          const x = (i - (n - 1) / 2) * 1.5, z = (n - 1 - i) * 0.2 - 0.2 + (i === 1 ? 0.6 : 0);
+          const x = (i - (n - 1) / 2) * 1.5, z = i === 1 ? 0.4 : -0.2;
           shadow(x, z, 0.8, 0.5);
           drawFighter(ctx, proj, id, x, 0.12 + Math.sin(t * 2 + i * 1.7) * 0.1, z, 1.25 + (i === 1 ? 0.2 : 0), -0.5 + Math.sin(t * 0.7 + i * 2) * 0.35, { show: true });
         });
@@ -5829,6 +5848,45 @@
       let activeBanner = 'praga';
       let liveHook = null;   // preenchido pelo módulo Live (popup de anúncios / aviso de versão ao trocar de tela)
 
+      const newsBanner = () => bannerList.find(b => b.featured && b.featured.length && isFinite(b.endMs)) || bannerList[0];
+      const shortTitle = b => b.title.replace(/^Banner:\s*/i, '');
+      function paintNews(cv, b, t) {
+        const [c, w, h] = fitCanvas(cv);
+        if (!w || !h) return;
+        const ids = b.pool.slice().sort((p, q) => (b.featured || []).includes(q) - (b.featured || []).includes(p)).slice(0, 3);
+        const s = Math.min(w / (ids.length * 2 + 0.6), h / 3.2);
+        ids.forEach((id, i) => {
+          const cx = w / 2 + (i - (ids.length - 1) / 2) * s * 2;
+          drawFighter(c, miniProj(cx, h * 0.72, s), id, 0, 0.1 + Math.sin(t * 2 + i * 2) * 0.08, 0, 1.1, 0.5, { show: true });
+        });
+      }
+      function drawNewsCard(t) {
+        const b = newsBanner();
+        $('newsName').textContent = shortTitle(b);
+        paintNews($('newsCv'), b, t);
+      }
+      let newsShown = null;
+      function renderNews() {
+        newsShown = bannerList;
+        const box = $('newsList'); box.textContent = '';
+        const card = (title, text) => {
+          const el = document.createElement('article'); el.className = 'ncard';
+          const d = document.createElement('div'), h3 = document.createElement('h3'), p = document.createElement('p');
+          h3.textContent = title; p.textContent = text; d.append(h3, p); el.append(d); box.append(el);
+          return el;
+        };
+        Live.anns().forEach(a => card(a.title || 'Novidade', a.text));
+        bannerList.forEach(b => {
+          const left = b.endMs - Live.now();
+          const el = card(shortTitle(b), b.desc + (isFinite(left) ? '\nTermina em ' + fmtLeft(left) : ''));
+          const cv = document.createElement('canvas'); cv._b = b; el.prepend(cv);
+          const go2 = document.createElement('button'); go2.type = 'button'; go2.className = 'big primary'; go2.textContent = 'Invocar neste banner';
+          go2.addEventListener('click', () => { sfx.ui(); activeBanner = b.id; go('gacha'); });
+          el.lastChild.append(go2);
+        });
+        Live.markSeen();
+      }
+
       function go(name) {
         if (name === 'play') startBattle();
         screen = name;
@@ -5839,6 +5897,7 @@
         if (name === 'gacha') refreshBanner();
         if (name === 'team') refreshTeamScreen();
         if (name === 'build') renderBuild();
+        if (name === 'news') renderNews();
         if (name === 'options') renderOptions();
         if (name === 'modes') renderModes();
         if (name !== 'play' && name !== 'result') Run.restore();
@@ -7024,12 +7083,11 @@
         }
         function updateAnnBadge() {
           const all = activeAnns(), unseen = all.filter(a => !save.seenAnn.includes(a.id)).length;
-          $('annBtn').hidden = !all.length;
-          txt($('annBadge'), unseen ? String(unseen) : '');
+                    txt($('annBadge'), unseen ? String(unseen) : '');
           $('annBadge').hidden = !unseen;
         }
         $('annOk').addEventListener('click', () => { sfx.ui(); closeAnn(); });
-        $('annBtn').addEventListener('click', () => { sfx.ui(); maybeAnnounce(true); });
+        $('annBtn').addEventListener('click', () => { sfx.ui(); go('news'); });
         addEventListener('keydown', e => {
           if (!modal.hidden && (e.key === 'Escape' || e.key === 'Enter')) { e.stopImmediatePropagation(); e.preventDefault(); closeAnn(); }
         }, true);
@@ -7068,7 +7126,9 @@
 
         return {
           init, poll, now, parseWhen, sanitize, recompute, POLL_MS,
-          onScreen() { maybeAnnounce(); showUpdate(); },
+          onScreen() { if (screen !== 'news') maybeAnnounce(); showUpdate(); },
+          anns: activeAnns,
+          markSeen() { activeAnns().forEach(a => { if (!save.seenAnn.includes(a.id)) save.seenAnn.push(a.id); }); persist(); updateAnnBadge(); },
           info: () => ({ status, timeSrc, offset, now: now(), banners: activeBanners().map(b => b.id), announcements: activeAnns().map(a => a.id) })
         };
       })();
@@ -7118,6 +7178,10 @@
           updateHud();
         } else if (screen === 'menu' || screen === 'credits') {
           drawMenuScene(t, dt);
+          if (screen === 'menu') drawNewsCard(t);
+        } else if (screen === 'news') {
+          if (newsShown !== bannerList) renderNews();
+          document.querySelectorAll('#newsList canvas').forEach(cv => paintNews(cv, cv._b, t));
         } else if (screen === 'gacha') {
           if (pull) { pull.t += dt; drawPull(t); }
           else drawBanner(t);
