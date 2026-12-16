@@ -25,14 +25,11 @@
         "Com Silver, leve aliados que apliquem debuffs antes de ativar o Reawake",
         "Com o Atacante, mantenha os golpes constantes para acumular Superação antes da finalização"
       ],
-      "imagem": "https://cdn.discordapp.com/attachments/1230627395590160536/1582888391559745566/Novo_projeto_16_41BC068.png?ex=6b246331&is=6b2311b1&hm=4b001796c9a96b35abe03d9b4b35dbd3c91a3e5560fa4e6265eeb8d2512c326a&",
+      "imagem": "patch10.jpg",
       "inicio": "2026-12-16",
       "fim": "2026-12-31",
       "banner": "reawake"
-    }
-  ],
-  "banners": []
-   }
+    },
     {
       "id": "v1-0-0",
       "tipo": "patch",
