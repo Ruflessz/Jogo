@@ -1,7 +1,7 @@
 {
-  "name": "Marinheira",
-  "short_name": "Marinheira",
-  "description": "Marinheira, RPG de ação 2.5D.",
+  "name": "Maré Argêntea",
+  "short_name": "Argêntea",
+  "description": "Maré Argêntea, RPG de ação 2.5D com gacha, provas semanais e ranking.",
   "lang": "pt-BR",
   "start_url": "./index.html",
   "scope": "./",

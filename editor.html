@@ -1,8 +1,18 @@
 <!DOCTYPE html>
 <html lang="pt-BR"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Editor de notícias</title>
-<style>:root{color-scheme:dark}body{font:15px system-ui;background:#0d1018;color:#eee;max-width:560px;margin:auto;padding:16px}input,select,textarea,button{font:inherit;width:100%;box-sizing:border-box;padding:9px;margin:4px 0;background:#171d2b;color:#eee;border:1px solid #333d55;border-radius:6px}li{margin:6px 0}li button{width:auto;margin-left:6px;padding:3px 8px}img{max-width:100%}</style></head>
+<style>:root{color-scheme:dark}body{font:15px system-ui;background:#0d1018;color:#eee;max-width:560px;margin:auto;padding:16px}input,select,textarea,button{font:inherit;width:100%;box-sizing:border-box;padding:9px;margin:4px 0;background:#171d2b;color:#eee;border:1px solid #333d55;border-radius:6px}li{margin:6px 0}h2{font-size:16px;margin:18px 0 4px}label{display:block;font-size:13px;color:#aab}li button{width:auto;margin-left:6px;padding:3px 8px}img{max-width:100%}</style></head>
 <body>
 <h1>Notícias do jogo</h1>
+<h2>Correio (recompensas para todos)</h2>
+<ul id="listaMail"></ul>
+<input id="mTitulo" placeholder="Título do correio">
+<textarea id="mTexto" rows="2" placeholder="Mensagem"></textarea>
+<label>Tiros <input id="mTiros" type="number" min="0" placeholder="0"></label>
+<label>Núcleos <input id="mNucleos" type="number" min="0" placeholder="0"></label>
+<label>Personagem/cópia (id, ex.: sil) <input id="mCopia" placeholder="vazio = nenhum"></label>
+<label>Início <input id="mInicio" type="date"></label><label>Fim (opcional) <input id="mFim" type="date"></label>
+<button id="addMail">Adicionar correio</button>
+<h2>Notícias</h2>
 <ul id="lista"></ul>
 <select id="tipo"><option value="evento">Evento</option><option value="patch">Patch notes</option><option value="banner">Banner</option><option value="aviso">Aviso</option></select>
 <input id="titulo" placeholder="Título">
@@ -17,7 +27,7 @@
 <button id="baixar">Baixar config.json</button>
 <script>
 const $ = id => document.getElementById(id), campos = ['tipo', 'titulo', 'texto', 'itens', 'imagem', 'inicio', 'fim', 'banner'];
-let cfg = { versao: '1.0.0', noticias: [], banners: [] };
+let cfg = { versao: '1.0.0', noticias: [], banners: [], correio: [] };
 function listar() {
   $('lista').textContent = '';
   cfg.noticias.forEach((n, i) => {
@@ -30,6 +40,29 @@ function listar() {
     $('lista').append(li);
   });
 }
+function listarMail() {
+  $('listaMail').textContent = '';
+  (cfg.correio = cfg.correio || []).forEach((m, i) => {
+    const li = document.createElement('li');
+    li.textContent = m.titulo + ' — ' + (m.recompensas || []).map(r => (r.qtd || 1) + ' ' + (r.id || r.tipo)).join(', ');
+    const b = document.createElement('button'); b.textContent = 'Excluir';
+    b.onclick = () => { if (confirm('Excluir este correio?')) { cfg.correio.splice(i, 1); listarMail(); } };
+    li.append(b); $('listaMail').append(li);
+  });
+}
+$('addMail').onclick = () => {
+  if (!$('mTitulo').value.trim()) return alert('Escreva um título.');
+  const rec = [], t = +$('mTiros').value, n = +$('mNucleos').value, c = $('mCopia').value.trim();
+  if (t > 0) rec.push({ tipo: 'tiros', qtd: t });
+  if (n > 0) rec.push({ tipo: 'nucleos', qtd: n });
+  if (c) rec.push({ tipo: 'copia', id: c, qtd: 1 });
+  const m = { id: 'm' + Date.now(), titulo: $('mTitulo').value.trim(), texto: $('mTexto').value.trim(), recompensas: rec };
+  if ($('mInicio').value) m.inicio = $('mInicio').value;
+  if ($('mFim').value) m.fim = $('mFim').value;
+  cfg.correio.unshift(m);
+  ['mTitulo', 'mTexto', 'mTiros', 'mNucleos', 'mCopia', 'mInicio', 'mFim'].forEach(x => $(x).value = '');
+  listarMail();
+};
 $('imagem').oninput = () => { $('previa').src = $('imagem').value; };
 $('add').onclick = () => {
   if (!$('titulo').value.trim()) return alert('Escreva um título.');
@@ -45,6 +78,6 @@ $('baixar').onclick = () => {
   a.href = URL.createObjectURL(new Blob([JSON.stringify(cfg, null, 2)], { type: 'application/json' }));
   a.download = 'config.json'; a.click();
 };
-fetch('config.json', { cache: 'no-store' }).then(r => r.json()).then(j => { cfg = { banners: [], ...j, noticias: j.noticias || j.announcements || [] }; delete cfg.announcements; }).catch(() => {}).finally(() => { $('versao').value = cfg.versao || ''; listar(); });
+fetch('config.json', { cache: 'no-store' }).then(r => r.json()).then(j => { cfg = { banners: [], correio: [], ...j, noticias: j.noticias || j.announcements || [] }; delete cfg.announcements; }).catch(() => {}).finally(() => { $('versao').value = cfg.versao || ''; listar(); listarMail(); });
 </script>
 </body></html>

@@ -4,44 +4,78 @@
 
       // constantes & roster
 
-      const supMult = id => SUP[id] ? 1 + st.sup[id] * SUP[id].per : 1;
+      // cópias: cada cópia soma dano próprio (copDmg) e potência dos efeitos do kit (kp)
+      const cop = id => (id && save.cop && save.cop[id]) | 0;
+      const kp = id => 1 + COPIA.kit * cop(id);
+      const K = (...ids) => Math.max(...ids.map(kp));
+      const copDmg = id => 1 + COPIA.dano * cop(id);
+      const supMult = id => SUP[id] ? 1 + st.sup[id] * SUP[id].per * kp(id) : 1;
 
       // progresso local
-      const SAVE_KEY = 'build6.save';
-      const save = {
+      const SAVE_KEY = 'build7.save';
+      const SAVE_ANTIGOS = ['build6.save', 'build5.save', 'build4.save', 'build3.save', 'build02.save', 'build1.save'];
+      const save = {};
+      const vazio = () => ({
         owned: [...STARTERS],
         team: [...STARTERS],
         pity: { praga: 0, corrente: 0, reawake: 0, nicho: 0 },
         muted: false, opts: { numFont: 'fancy' }, seenAnn: [],
-        mats: 0, bld: {}, infBest: 0, hist: []
-      };
-      try {
-        const raw = localStorage.getItem(SAVE_KEY)
-          || localStorage.getItem('build5.save')
-          || localStorage.getItem('build4.save')
-          || localStorage.getItem('build3.save')
-          || localStorage.getItem('build02.save')
-          || localStorage.getItem('build1.save');
-        if (raw) {
-          const s = JSON.parse(raw);
-          save.owned = [...new Set([...STARTERS, ...(s.owned || []).filter(id => ROSTER[id])])];
-          save.team = (s.team || []).filter(id => save.owned.includes(id)).slice(0, 3);
-          if (!save.team.length) save.team = [...STARTERS];
-          if (typeof s.pity === 'number') save.pity.praga = s.pity | 0;
-          else if (s.pity && typeof s.pity === 'object') {
-
-            for (const k of Object.keys(s.pity)) if (/^[a-z0-9][a-z0-9_-]{0,31}$/i.test(k)) save.pity[k] = Math.max(0, s.pity[k] | 0);
-          }
-          if (Array.isArray(s.seenAnn)) save.seenAnn = s.seenAnn.filter(x => typeof x === 'string').slice(-200);
-          if (typeof s.muted === 'boolean') save.muted = s.muted;
-          if (s.opts && s.opts.numFont === 'simple') save.opts.numFont = 'simple';
-          if (Array.isArray(s.hist)) save.hist = s.hist.slice(0, 100);
-          save.mats = Math.max(0, +s.mats || 0); save.infBest = s.infBest | 0;
-          if (s.bld && typeof s.bld === 'object') save.bld = s.bld;
+        mats: 0, bld: {}, infBest: 0, hist: [],
+        tiros: TIROS.inicial, cop: {}, log: { ult: '', n: 0 },
+        mis: { d: '', w: '', dp: {}, dc: {}, dbonus: false, wp: {}, wc: {}, wbonus: false },
+        prova: { w: '', cl: {} }, pb: {}, mail: [], ts: 0
+      });
+      const objNum = (o, max) => { const r = {}; if (o && typeof o === 'object') for (const k of Object.keys(o).slice(0, 60)) if (/^[\w-]{1,40}$/.test(k)) r[k] = Math.max(0, Math.min(max, +o[k] || 0)); return r; };
+      const objBool = o => { const r = {}; if (o && typeof o === 'object') for (const k of Object.keys(o).slice(0, 60)) if (/^[\w-]{1,40}$/.test(k) && o[k]) r[k] = true; return r; };
+      // preenche o save a partir de um objeto qualquer (localStorage, nuvem, backup), validando tudo
+      function carregar(s) {
+        for (const k of Object.keys(save)) delete save[k];
+        Object.assign(save, vazio());
+        if (!s || typeof s !== 'object') return;
+        save.owned = [...new Set([...STARTERS, ...(Array.isArray(s.owned) ? s.owned : []).filter(id => ROSTER[id])])];
+        save.team = (Array.isArray(s.team) ? s.team : []).filter(id => save.owned.includes(id)).slice(0, 3);
+        if (!save.team.length) save.team = [...STARTERS];
+        if (typeof s.pity === 'number') save.pity.praga = s.pity | 0;
+        else if (s.pity && typeof s.pity === 'object') {
+          for (const k of Object.keys(s.pity)) if (/^[a-z0-9][a-z0-9_-]{0,31}$/i.test(k)) save.pity[k] = Math.max(0, s.pity[k] | 0);
         }
-      } catch (_) {}
-      function persist() {
-        try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (_) {}
+        if (Array.isArray(s.seenAnn)) save.seenAnn = s.seenAnn.filter(x => typeof x === 'string').slice(-200);
+        if (typeof s.muted === 'boolean') save.muted = s.muted;
+        if (s.opts && s.opts.numFont === 'simple') save.opts.numFont = 'simple';
+        if (Array.isArray(s.hist)) save.hist = s.hist.slice(0, 100);
+        save.mats = Math.max(0, +s.mats || 0); save.infBest = s.infBest | 0;
+        if (s.bld && typeof s.bld === 'object') save.bld = s.bld;
+        save.tiros = s.tiros === undefined ? TIROS.inicial : Math.max(0, Math.floor(+s.tiros) || 0);
+        const c = objNum(s.cop, COPIA.max); for (const id in c) if (ROSTER[id] && save.owned.includes(id) && c[id]) save.cop[id] = Math.floor(c[id]);
+        if (s.log && typeof s.log === 'object') save.log = { ult: typeof s.log.ult === 'string' ? s.log.ult.slice(0, 10) : '', n: Math.max(0, s.log.n | 0) };
+        if (s.mis && typeof s.mis === 'object') {
+          const m = s.mis;
+          save.mis = { d: String(m.d || '').slice(0, 10), w: String(m.w || '').slice(0, 10), dp: objNum(m.dp, 1e9), dc: objBool(m.dc), dbonus: !!m.dbonus, wp: objNum(m.wp, 1e9), wc: objBool(m.wc), wbonus: !!m.wbonus };
+        }
+        if (s.prova && typeof s.prova === 'object') {
+          save.prova.w = String(s.prova.w || '').slice(0, 10);
+          const cl = s.prova.cl || {};
+          for (const k of ['0', '1', '2']) if (cl[k] && typeof cl[k] === 'object') save.prova.cl[k] = { t: Math.max(0, +cl[k].t || 0), team: (Array.isArray(cl[k].team) ? cl[k].team : []).filter(id => ROSTER[id]).slice(0, 3) };
+        }
+        save.pb = objNum(s.pb, 1e6);
+        if (Array.isArray(s.mail)) save.mail = s.mail.filter(x => typeof x === 'string').slice(-300);
+        save.ts = Math.max(0, +s.ts || 0);
+      }
+      try {
+        const raw = localStorage.getItem(SAVE_KEY) || SAVE_ANTIGOS.map(k => localStorage.getItem(k)).find(Boolean);
+        carregar(raw ? JSON.parse(raw) : null);
+      } catch (_) { carregar(null); }
+      // cópia gravável do save (o time de uma prova em andamento não vaza para o save)
+      function exportar() {
+        let tm = null;
+        try { tm = Run.prev; } catch (_) {}
+        return tm ? { ...save, team: tm } : save;
+      }
+      // grava no aparelho e avisa a nuvem. quieto=true não marca como alteração nova (usado ao aplicar save da nuvem)
+      function persist(quieto) {
+        if (quieto !== true) save.ts = (typeof Sis !== 'undefined' && Sis.agora) ? Sis.agora() : Date.now();
+        try { localStorage.setItem(SAVE_KEY, JSON.stringify(exportar())); } catch (_) {}
+        if (quieto !== true && typeof Sis !== 'undefined' && Sis.salvou) Sis.salvou();
       }
 
       // build
@@ -99,7 +133,7 @@
           const cost = bCost(L);
           up.textContent = L >= BMAX ? 'Nível máximo' : 'Melhorar · ' + cost + ' núcleos';
           up.disabled = L >= BMAX || save.mats < cost;
-          up.addEventListener('click', () => { if (save.mats < cost || L >= BMAX) return; save.mats -= cost; sl.lv[sl.t] = L + 1; persist(); sfx.ui(); renderBuild(); });
+          up.addEventListener('click', () => { if (save.mats < cost || L >= BMAX) return; save.mats -= cost; sl.lv[sl.t] = L + 1; Sis.ev('build', 1); persist(); sfx.ui(); renderBuild(); });
           card.appendChild(up);
           card.querySelectorAll('.chip').forEach(c => c.addEventListener('click', () => { sfx.ui(); sl.t = c.dataset.k; persist(); renderBuild(); }));
           box.appendChild(card);
@@ -317,7 +351,7 @@
 
       const after = (delay, fn) => queue.push({ t: time + delay, fn });
       const inTeam = id => save.team.includes(id);
-      const chainMult = () => 1 + st.chainStacks * CHAIN_BONUS;
+      const chainMult = () => 1 + st.chainStacks * CHAIN_BONUS * Math.max(1, ...save.team.filter(isChain).map(kp));
       const isChainUltReady = id => {
         if (!isChain(id)) return st.energy[id] >= 100;
         const p = st.chainProg[id];
@@ -357,23 +391,25 @@
       function buffSnapshot() {
         const symph = st.lyraField > 0;
         const crit = timers.eye > 0 || symph || timers.aurora > 0;
+        const kCrit = Math.max(timers.eye > 0 ? kp('buf') : 1, symph ? kp('lyr') : 1, timers.aurora > 0 ? kp('vel') : 1);
+        const kDot = Math.max(kCrit, timers.sight > 0 ? kp('iri') : 1);
         return {
-          atk:     ((timers.fury > 0 || symph) ? 10 : 1) * (timers.guia > 0 ? 8 : 1),
+          atk:     (timers.fury > 0 ? 10 * kp('buf') : symph ? 10 * kp('lyr') : 1) * (timers.guia > 0 ? 8 * kp('vel') : 1),
           cr:      crit ? 1 : 0.3,
-          cm:      crit ? 6 : 1.5,
-          final:   ((timers.apo > 0 || symph) ? 5 : 1) * (timers.aurora > 0 ? 5 : 1),
+          cm:      crit ? 6 * kCrit : 1.5,
+          final:   (timers.apo > 0 ? 5 * kp('buf') : symph ? 5 * kp('lyr') : 1) * (timers.aurora > 0 ? 5 * kp('vel') : 1),
           def:     (timers.brk > 0 || symph) ? 0.95 : 0.5,
-          vuln:    timers.mark > 0 ? 5 : 1,
-          col:     timers.col > 0 ? 4 : 1,
+          vuln:    timers.mark > 0 ? 5 * K('deb', 'mir') : 1,
+          col:     timers.col > 0 ? 4 * K('deb', 'mir', 'nox', 'vel') : 1,
           dcr:     crit || timers.sight > 0 ? 1 : 0.25,
-          dcm:     crit || timers.sight > 0 ? 6 : 1.5,
-          amp:     timers.bloom > 0 ? 5 : 1,
-          curse:   timers.curse > 0 ? 5 : 1,
-          frenzy:  timers.frenzy > 0 ? 3 : 1,
+          dcm:     crit || timers.sight > 0 ? 6 * kDot : 1.5,
+          amp:     timers.bloom > 0 ? 5 * kp('iri') : 1,
+          curse:   timers.curse > 0 ? 5 * K('nox', 'mir') : 1,
+          frenzy:  timers.frenzy > 0 ? 3 * K('nox', 'mir') : 1,
           chain:   timers.chain > 0 ? chainMult() : 1,
-          swapDmg: symph ? 10 : (timers.swapAmp > 0 ? 6 : 1),
-          kVuln:   timers.kVuln > 0 ? 2.5 : 1,
-          rupt:    (timers.rupt > 0 ? 1.5 : 1) * (timers.fiss > 0 ? 2 : 1)
+          swapDmg: symph ? 10 * kp('lyr') : (timers.swapAmp > 0 ? 6 * kp('lyr') : 1),
+          kVuln:   timers.kVuln > 0 ? 2.5 * kp('kai') : 1,
+          rupt:    (timers.rupt > 0 ? 1.5 * K('sil', 'mir') : 1) * (timers.fiss > 0 ? 2 * kp('mir') : 1)
         };
       }
       const baseMult = b => b.atk * b.def * b.final * b.vuln * b.col * b.rupt;
@@ -392,8 +428,8 @@
       function silverStats(b) {
         b = b || buffSnapshot();
         const n = debuffCount(), enh = n >= SIL.minDebuffs;
-        const bonus = enh ? Math.min(SIL.cap, n * SIL.perDebuff) : 0;
-        const ult = timers.reaw > 0 ? SIL.ultCr : 0;
+        const bonus = enh ? Math.min(SIL.cap * kp('sil'), n * SIL.perDebuff * kp('sil')) : 0;
+        const ult = timers.reaw > 0 ? SIL.ultCr * kp('sil') : 0;
         const rate = b.cr + bonus + ult, over = Math.max(0, rate - 1);
         return { n, enh, bonus, ult, rate, over, cr: Math.min(1, rate), cm: b.cm + bonus + over };
       }
@@ -408,7 +444,7 @@
       function deal(v, crit, opt, target) {
         const tgt = target || getPrimaryTarget();
         v *= rnd(0.96, 1.04);
-        if (opt.who) v *= Build.mul(opt.who);
+        if (opt.who) v *= Build.mul(opt.who) * copDmg(opt.who);
         v = Run.mod(v, crit, opt, tgt);
         const free = !!opt.uncap && !opt.overbreak;
         const overbreak = !!opt.overbreak || (free && !!opt.big && v > DMG_CAP);
@@ -469,7 +505,7 @@
         return r;
       }
 
-      const dotValue = (type, b) => dots[type].atk * DOT_COEF * dots[type].stacks * baseMult(b) * b.amp * b.curse * b.frenzy;
+      const dotValue = (type, b) => dots[type].atk * DOT_COEF * dots[type].stacks * baseMult(b) * b.amp * b.curse * b.frenzy * kp(dots[type].who);
 
       function dotTick(type, mult, big, row) {
         if (!dots[type].stacks) return 0;
@@ -513,12 +549,12 @@
         if (!(units > 0)) return 0;
         const { target, ...opt } = o || {};
         const b = buffSnapshot(), cr = Math.max(b.cr, b.dcr), cm = Math.max(b.cm, b.dcm);
-        const v = kitUnit(b) * units * mult, crit = Math.random() < cr;
+        const v = kitUnit(b) * units * mult * kp('kit'), crit = Math.random() < cr;
         return deal(crit ? v * cm : v, crit, { overbreak: true, kind: 'dot', who: 'kit', color: '#ff9a3d', ...opt }, target);
       }
 
       function kitSkillBoom(t, big) {
-        kitApply(KIT.dots);
+        kitApply(Math.round(KIT.dots * kp('kit')));
         const used = st.bombs * KIT.skillBoom;
         if (!(used > 0)) return 0;
         st.bombs -= used;
@@ -1449,6 +1485,7 @@
           st.energy[id] = 0;
         }
         sfx.skill();
+        Sis.ev('skill', 1);
         SKILLS[id][slot]();
       }
 
@@ -4331,6 +4368,7 @@
         if (name === 'news') renderNews();
         if (name === 'options') renderOptions();
         if (name === 'modes') renderModes();
+        Sis.tela(name);
         if (name !== 'play' && name !== 'result') Run.restore();
         if (liveHook) liveHook();
       }
@@ -4388,6 +4426,8 @@
       document.addEventListener('fullscreenchange', syncFs);
       document.addEventListener('webkitfullscreenchange', syncFs);
 
+      // uma estrela especial dourada por cópia (até COPIA.max)
+      const copStars = n => n > 0 ? '<span class="cstars" title="' + n + ' de ' + COPIA.max + ' cópias">' + Array.from({ length: COPIA.max }, (_, i) => '<i' + (i < n ? ' class="on"' : '') + '></i>').join('') + '</span>' : '';
       function fighterIcon(id) {
         const c = ROSTER[id].color;
         if (ROSTER[id].zah) {
@@ -4703,6 +4743,7 @@
       function hideHint() { if (!hintGone) { hintGone = true; $('hint').style.opacity = 0; } }
 
       function startBattle() {
+        Sis.ev('luta', 1);
         resetBattle();
         Run.setup();
         buildSwitcher();
@@ -4874,7 +4915,7 @@
           return '<div class="sk"><em>' + ['Skill 1', 'Skill 2', 'Ultimate'][i] + ' · ' + cd + '</em><b>' + def.n + (def.n2 ? ' / ' + def.n2 : '') + '</b><p>' + (inf.s[i] || def.fx) + '</p></div>';
         }).join('');
         el.innerHTML = '<button type="button" class="back" id="uiBack">Voltar</button><div class="uh">' + fighterIcon(id) + '<div><h3>' + c.name + '</h3><div class="role">' + c.role + '</div></div></div>'
-          + '<div class="ust"><span>ATK ' + c.atk + '</span><span>Crítico base 30% · ×1,5</span><span>Básico: ' + inf.basic + '</span></div>'
+          + '<div class="ust"><span class="cpt">Cópias ' + cop(id) + '/' + COPIA.max + ' ' + copStars(cop(id) || 0) + ' · dano +' + Math.round(cop(id) * COPIA.dano * 100) + '% · kit +' + Math.round(cop(id) * COPIA.kit * 100) + '%</span><span>ATK ' + c.atk + '</span><span>Crítico base 30% · ×1,5</span><span>Básico: ' + inf.basic + '</span></div>'
           + '<div class="sk"><em>Passiva / Função</em><p>' + inf.passive + '</p></div>' + sk;
         el.classList.add('open');
         $('uiBack').addEventListener('click', () => { sfx.ui(); el.classList.remove('open'); });
@@ -4890,7 +4931,7 @@
           b.className = 'slot';
           if (id) {
             b.style.setProperty('--c', ROSTER[id].color);
-            b.innerHTML = fighterIcon(id) + '<b>' + ROSTER[id].name + '</b><small>tirar</small>';
+            b.innerHTML = fighterIcon(id) + '<b>' + ROSTER[id].name + '</b>' + copStars(cop(id)) + '<small>tirar</small>';
             b.addEventListener('click', () => {
               sfx.ui();
               save.team.splice(i, 1);
@@ -4911,7 +4952,7 @@
           b.type = 'button';
           b.className = 'card' + (used ? ' used' : '') + (has ? '' : ' locked');
           b.style.setProperty('--c', c.color);
-          b.innerHTML = fighterIcon(id) + '<span><b>' + c.name + '</b><small>' + c.role + '</small><em>'
+          b.innerHTML = fighterIcon(id) + '<span><b>' + c.name + '</b>' + (has ? copStars(cop(id)) : '') + '<small>' + c.role + '</small><em>'
             + (!has ? (bannerFor(id) ? 'Pegar no banner' : 'Fora de banner') : used ? 'No time' : save.team.length >= 3 ? 'Time cheio' : 'Colocar') + '</em></span>';
           b.addEventListener('click', () => {
             sfx.ui();
@@ -4994,6 +5035,8 @@
       }
       function refreshBanner() {
         const cfg = curBanner(), left = cfg.endMs - Live.now();
+        $('tirosTxt').textContent = 'Tiros: ' + save.tiros;
+        document.querySelectorAll('[data-pull]').forEach(b => { b.disabled = save.tiros < +b.dataset.pull; });
         bannerTabsEl.querySelectorAll('.btab').forEach(b => b.classList.toggle('on', b.dataset.banner === cfg.id));
         $('bannerTitle').innerHTML = esc(cfg.title) + (cfg.rerun ? ' <span class="rr">Rerun</span>' : '');
         $('bannerSub').innerHTML = esc(cfg.desc) + ' · 5★ 6% · 4★ 20% · 3★ 74% · 5★ garantido em <b id="pity">' + (PITY - (save.pity[cfg.id] | 0)) + '</b>'
@@ -5012,17 +5055,28 @@
         if (!up.length || !rest.length) return pick(cands);
         return Math.random() < b.rate ? pick(up) : pick(rest);
       }
+      // entrega um personagem: novo, cópia (até COPIA.max) ou núcleos se já estiver no máximo
+      function darPersonagem(id, qtd) {
+        const r = { isNew: false, cop: 0, excesso: 0 };
+        for (let i = 0; i < (qtd || 1); i++) {
+          if (!save.owned.includes(id)) { save.owned.push(id); r.isNew = true; }
+          else if (cop(id) >= COPIA.max) { save.mats += COPIA.excesso; r.excesso += COPIA.excesso; }
+          else save.cop[id] = cop(id) + 1;
+        }
+        r.cop = cop(id);
+        return r;
+      }
       function roll(n) {
         const b = curBanner(), out = [];
+        save.tiros -= n;
         for (let i = 0; i < n; i++) {
           const r = Math.random();
           save.pity[b.id] = (save.pity[b.id] | 0) + 1;
           if (save.pity[b.id] >= PITY || r < 0.06) {
             save.pity[b.id] = 0;
             const missing = b.pool.filter(id => !save.owned.includes(id));
-            const id = pickFeatured(missing.length ? missing : b.pool, b), isNew = !save.owned.includes(id);
-            if (isNew) save.owned.push(id);
-            out.push({ stars: 5, id, isNew });
+            const id = pickFeatured(missing.length ? missing : b.pool, b), g = darPersonagem(id);
+            out.push({ stars: 5, id, isNew: g.isNew, cop: g.cop, excesso: g.excesso });
           } else {
             out.push({ stars: r < 0.26 ? 4 : 3 });
           }
@@ -5035,7 +5089,9 @@
       const pullEl = $('pull');
       let pull = null;
       function startPull(n) {
+        if (save.tiros < n) { Sis.aviso('Tiros insuficientes. Ganhe mais em Missões, Login, Provas e Correio.'); sfx.ui(); return false; }
         const results = roll(n);
+        Sis.ev('invocar', n);
         const top = Math.max(...results.map(r => r.stars));
         pull = {
           n, results, t: 0, phase: 'fall', bid: activeBanner,
@@ -5057,17 +5113,18 @@
         grid.textContent = '';
         if (phase === 'reveal') {
           const r = pull.current, c = ROSTER[r.id];
-          info.innerHTML = '<div class="stars">★★★★★</div><h3 style="color:' + c.color + '">' + c.name + '</h3><p>' + c.role + '</p><small>' + (r.isNew ? 'Novo!' : 'Repetido') + ' · toque para continuar</small>';
+          info.innerHTML = '<div class="stars">★★★★★</div><h3 style="color:' + c.color + '">' + c.name + '</h3><p>' + c.role + '</p>' + (r.isNew ? '' : '<div class="copinfo">' + copStars(r.cop) + '</div>')
+            + '<small>' + (r.isNew ? 'Novo!' : r.excesso ? 'Cópias no máximo · +' + r.excesso + ' núcleos' : 'Cópia ' + r.cop + '/' + COPIA.max + ' · kit e dano aprimorados') + ' · toque para continuar</small>';
           sfx.gacha(5);
         }
         if (phase === 'grid') {
           grid.innerHTML = pull.results.map((r, i) => {
             const style = 'style="animation-delay:' + i * 0.05 + 's"';
-            if (r.stars === 5) return '<div class="res s5" ' + style + '>' + fighterIcon(r.id) + '<b>' + ROSTER[r.id].name + '</b><small>★★★★★</small></div>';
+            if (r.stars === 5) return '<div class="res s5" ' + style + '>' + fighterIcon(r.id) + '<b>' + ROSTER[r.id].name + '</b><small>' + (r.isNew ? 'NOVO' : r.excesso ? '+' + r.excesso + ' núcleos' : 'Cópia ' + r.cop + '/' + COPIA.max) + '</small></div>';
             const four = r.stars === 4;
             return '<div class="res s' + r.stars + '" ' + style + '>' + svgIcon(four ? 'star' : 'drop', four ? '#b57bff' : '#5aa2ff') + '<b>' + (four ? 'Núcleo' : 'Fragmento') + '</b><small>' + '★'.repeat(r.stars) + '</small></div>';
           }).join('');
-          txt($('again'), 'Mais ' + pull.n);
+          txt($('again'), 'Mais ' + pull.n); $('again').disabled = save.tiros < pull.n;
           $('toTeam').hidden = !pull.results.some(r => r.isNew);
         }
       }
@@ -5082,6 +5139,7 @@
       $('pullStage').addEventListener('click', advancePull);
       $('again').addEventListener('click', () => {
         const n = pull.n, bid = pull.bid;
+        if (save.tiros < n) return;
         flushBanners();
         if (!getBanner(bid)) { closePull(); return; }
         startPull(n);
@@ -5103,7 +5161,7 @@
         '★'.repeat(r.s) + '  ' + (r.id && ROSTER[r.id] ? ROSTER[r.id].name : r.s === 4 ? 'Núcleo' : 'Fragmento') + '  (' + r.b + ', ' + new Date(r.d).toLocaleDateString('pt-BR') + ')') : [TXT.vazio]));
       $('closePull').addEventListener('click', () => { sfx.ui(); closePull(); });
       $('toTeam').addEventListener('click', () => { sfx.ui(); closePull(); go('team'); });
-      document.querySelectorAll('[data-pull]').forEach(b => b.addEventListener('click', () => startPull(+b.dataset.pull)));
+      document.querySelectorAll('[data-pull]').forEach(b => b.addEventListener('click', () => { if (startPull(+b.dataset.pull) !== false) persist(); }));
 
       // canvas do banner e tiros
       function fitCanvas(el) {
@@ -5219,20 +5277,26 @@
 
       const BOSS_LIMIT = 120;
       const ROOMS = [
-        { n: 'Boss 1', name: 'Guardião Fendido', weak: 'crit',  tag: 'Dano crítico',        rec: ['atk', 'buf', 'deb'], hp: 1.8e11, color: '#ff5a47' },
-        { n: 'Boss 2', name: 'Colosso Podre',    weak: 'dot',   tag: 'Dano contínuo (DoT)', rec: ['kit', 'iri', 'nox'], hp: 3.0e11, color: '#2fd6b5' },
-        { n: 'Boss 3', name: 'Elo Partido',      weak: 'chain', tag: 'Dano Chain',          rec: ['zah', 'lyr', 'kai'], hp: 4.0e11, color: '#38e8ff' }
+        { n: 'Boss 1', name: 'Guardião Fendido', weak: 'crit',  tag: 'Dano crítico',        rec: ['atk', 'buf', 'deb'], hp: 1.5e14, color: '#ff5a47' },
+        { n: 'Boss 2', name: 'Colosso Podre',    weak: 'dot',   tag: 'Dano contínuo (DoT)', rec: ['kit', 'iri', 'nox'], hp: 3.0e14, color: '#2fd6b5' },
+        { n: 'Boss 3', name: 'Elo Partido',      weak: 'chain', tag: 'Dano Chain',          rec: ['zah', 'lyr', 'kai'], hp: 5.0e14, color: '#38e8ff' }
       ];
       const RES_BASE = 0.6;
       const fmtT = s => Math.floor(s / 60) + ':' + dec(s % 60, 1).padStart(4, '0');
       const canRoom = i => true;
       const TEAMS_KEY = 'build6.bossteams';
+      // semana das provas: cada boss só pode ser vencido 1x por semana e cada vitória "gasta" os personagens do time
+      const bossSemana = () => { const w = Sis.semana(); if (save.prova.w !== w) { save.prova = { w, cl: {} }; persist(); } return save.prova; };
+      const bossFeito = i => !!bossSemana().cl[i];
+      const bloqueados = i => { const cl = bossSemana().cl, set = {}; for (const k in cl) if (+k !== i) cl[k].team.forEach(id => { set[id] = +k; }); return set; };
+      const proximoBoss = () => ROOMS.findIndex((_, i) => !bossFeito(i));
       function loadBossTeams() {
         let t = null;
         try { t = JSON.parse(localStorage.getItem(TEAMS_KEY)); } catch (_) {}
         return ROOMS.concat([INF]).map((r, i) => {
-          const own = ((t && t[i]) || r.rec).filter(id => ROSTER[id] && save.owned.includes(id)).slice(0, 3);
-          return own.length ? own : r.rec.filter(id => save.owned.includes(id));
+          const bl = i < ROOMS.length ? bloqueados(i) : {}, ok = id => ROSTER[id] && save.owned.includes(id) && !bl[id];
+          const own = ((t && t[i]) || r.rec).filter(ok).slice(0, 3);
+          return own.length ? own : r.rec.filter(ok);
         });
       }
       function saveBossTeams(arr) { try { localStorage.setItem(TEAMS_KEY, JSON.stringify(arr)); } catch (_) {} }
@@ -5243,6 +5307,8 @@
       const Run = {
         inf: null, on: false, room: 0, pending: false, prev: null, done: null, dmg: 0, contrib: {},
         begin(i, team, inf) {
+          if (!inf && bossFeito(i)) { Sis.aviso('Este boss já foi vencido nesta semana.'); return go('modes'); }
+          if (!inf) { const bl = bloqueados(i); team = (team || []).filter(id => !bl[id]); if (!team.length) return go('modes'); }
           this.room = i; this.pending = true; this.inf = inf ? { lv: 1, mats: 0 } : null;
           if (!this.prev) this.prev = save.team.slice();
           this.lastTeam = (team || this.lastTeam || roomAt(i).rec).slice();
@@ -5257,7 +5323,7 @@
             root.classList.remove('run'); $('bossbar').hidden = true;
             return;
           }
-          this.pending = false; this.on = true; this.done = null; this.dmg = 0; this.contrib = {};
+          this.pending = false; this.on = true; this.done = null; this.dmg = 0; this.contrib = {}; this.premio = '';
           const r = this.inf ? infRoom(1) : ROOMS[this.room]; this.t0 = 0; this.respawn = 0;
           save.team.forEach(id => { this.contrib[id] = 0; });
           Object.assign(dummy, { name: r.name.toUpperCase(), hp: r.hp, maxHp: r.hp, size: 2.1, col: r.color, r: 1.4,
@@ -5274,6 +5340,17 @@
           $('bName').textContent = r.name;
           burst(dummy.x, 1, dummy.z, r.color, 40, 8); ring(dummy.x, dummy.z, r.color, 8, 0.7, 10);
         },
+        // vitória numa prova: trava o boss até o reset, gasta o time, paga recompensas e manda o tempo ao ranking
+        vitoria() {
+          const w = bossSemana();
+          if (w.cl[this.room]) return;
+          const team = this.lastTeam.slice(), t = Math.round(this.done.at * 100) / 100;
+          w.cl[this.room] = { t, team };
+          save.tiros += PROVAS.tirosPorBoss; save.mats += PROVAS.nucleosPorBoss;
+          const k = String(this.room); if (!save.pb[k] || t < save.pb[k]) save.pb[k] = t;
+          this.premio = PROVAS.tirosPorBoss + ' tiros e ' + PROVAS.nucleosPorBoss + ' núcleos';
+          persist(); Sis.ev('prova', 1); Sis.enviarTempo(this.room, t, team);
+        },
         kind(crit, o) { return o.kind || (o.dot ? 'dot' : o.chain ? 'chain' : crit ? 'crit' : 'hit'); },
         mod(v, crit, o, t) { return this.on && t === dummy && !this.done && !this.respawn ? v * dummy.res[this.kind(crit, o)] : v; },
         hit(v, o, t) {
@@ -5283,13 +5360,14 @@
           dummy.hp = Math.max(0, dummy.hp - v);
           if (dummy.hp > 0) return;
           if (this.inf) {
-            const g = infMats(this.inf.lv); this.inf.mats += g; save.mats += g; this.inf.lv++; save.infBest = Math.max(save.infBest, this.inf.lv - 1); persist();
+            const g = infMats(this.inf.lv); this.inf.mats += g; save.mats += g; this.inf.lv++; save.infBest = Math.max(save.infBest, this.inf.lv - 1); Sis.ev('inf', 1); persist();
             dummy.alive = false; this.respawn = time + 1.4;
             shake = 2; flash = 1; freeze = 0.2; crackT = 1; burst(dummy.x, 1, dummy.z, '#c58bff', 60, 10); ring(dummy.x, dummy.z, '#ffffff', 9, 0.8, 12); sfx.cap();
             banner = { title: 'Nv ' + (this.inf.lv - 1) + ' derrotado · +' + g + ' núcleos', value: this.dmg, t: 0, ob: true };
             return;
           }
           this.done = { at: time };
+          this.vitoria();
           dummy.alive = false;
           shake = 2; flash = 1; freeze = 0.2; crackT = 1;
           burst(dummy.x, 1, dummy.z, ROSTER[st.active].color, 60, 10);
@@ -5323,33 +5401,37 @@
             return '<div class="rrow" style="--c:' + c.color + '">' + fighterIcon(id) + '<div class="rb"><div class="rt"><b>' + c.name
               + '</b><span>' + short(v) + ' · ' + dec(p, 1) + '%</span></div><div class="rbar"><i style="width:' + p.toFixed(1) + '%"></i></div></div></div>';
           }).join('');
-          $('rNext').hidden = !!this.inf || fail || this.room >= ROOMS.length - 1;
+          $('rReward').textContent = !fail && !this.inf ? 'Recompensa: ' + this.premio + ' · boss travado até o reset da semana' : '';
+          $('rAgain').hidden = !fail && !this.inf;
+          $('rNext').hidden = !!this.inf || fail || proximoBoss() < 0;
           if (fail) sfx.ui(); else sfx.gacha(5);
           go('result');
         }
       };
       $('rAgain').addEventListener('click', () => { sfx.ui(); Run.begin(Run.room, Run.lastTeam, !!Run.inf); });
-      $('rNext').addEventListener('click', () => { sfx.ui(); Run.restore(); openPick(Run.room + 1); });
+      $('rNext').addEventListener('click', () => { sfx.ui(); Run.restore(); openPick(proximoBoss()); });
 
       function renderModes() {
-        const el = $('roomList'), teams = loadBossTeams();
+        const el = $('roomList'), teams = loadBossTeams(), w = bossSemana();
         el.textContent = '';
         $('bdMats2').textContent = save.mats;
+        $('modesReset').textContent = 'Reinicia em ' + fmtLeft(Sis.proximoReset() - Live.now()) + ' · cada boss rende ' + PROVAS.tirosPorBoss + ' tiros + ' + PROVAS.nucleosPorBoss + ' núcleos, 1 vez por semana';
         ROOMS.forEach((r, i) => {
+          const done = w.cl[i], bl = bloqueados(i), nbl = Object.keys(bl).length;
           const b = document.createElement('button');
-          b.type = 'button'; b.className = 'room';
+          b.type = 'button'; b.className = 'room' + (done ? ' done' : '');
           b.style.setProperty('--c', r.color);
-          b.innerHTML = '<div class="rh"><b>' + r.n + '</b><span>' + r.name + '</span></div>'
+          b.innerHTML = '<div class="rh"><b>' + r.n + '</b><span>' + r.name + '</span>' + (done ? '<i class="rtag">VENCIDO ' + fmtT(done.t) + '</i>' : '') + '</div>'
             + '<div class="rw">Fraco a <em>' + r.tag + '</em> · resiste ' + Math.round((1 - RES_BASE) * 100) + '% ao resto</div>'
-            + '<div class="rteam">' + (teams[i].length ? teams[i].map(id => '<span>' + fighterIcon(id) + ROSTER[id].short + '</span>').join('') : '<span class="no">sem time</span>') + '</div>'
-            + '<div class="rhp">Vida: ' + short(r.hp) + ' · limite ' + fmtT(BOSS_LIMIT) + ' · toque para montar o time</div>';
-          b.addEventListener('click', () => { sfx.ui(); openPick(i); });
+            + '<div class="rteam">' + (done ? done.team : teams[i]).map(id => '<span>' + fighterIcon(id) + ROSTER[id].short + '</span>').join('') + (!done && !teams[i].length ? '<span class="no">sem time disponível</span>' : '') + '</div>'
+            + '<div class="rhp">Vida: ' + short(r.hp) + ' · limite ' + fmtT(BOSS_LIMIT) + (done ? ' · volta no próximo reset' : nbl ? ' · ' + nbl + ' personagem(ns) gastos em outros bosses' : ' · toque para montar o time') + '</div>';
+          b.addEventListener('click', () => { sfx.ui(); if (done) return Sis.aviso(r.name + ' já foi vencido nesta semana.'); openPick(i); });
           el.appendChild(b);
         });
         const bi = document.createElement('button');
         bi.type = 'button'; bi.className = 'room'; bi.style.setProperty('--c', INF.color);
         bi.innerHTML = '<div class="rh"><b>Infinito</b><span>' + INF.name + '</span></div>'
-          + '<div class="rw">Cada vez que cai, <em>renasce com mais vida</em> e outra fraqueza. Ganhe núcleos para melhorar as peças da Build.</div>'
+          + '<div class="rw">Farm livre, sem trava semanal e sem restrição de personagens. Cada vez que cai, <em>renasce com mais vida</em> e outra fraqueza. Ganhe núcleos para melhorar as peças da Build.</div>'
           + '<div class="rteam">' + (teams[ROOMS.length].length ? teams[ROOMS.length].map(id => '<span>' + fighterIcon(id) + ROSTER[id].short + '</span>').join('') : '<span class="no">sem time</span>') + '</div>'
           + '<div class="rhp">Recorde: Nv ' + save.infBest + ' · ' + fmtT(BOSS_LIMIT) + ' por boss · toque para montar o time</div>';
         bi.addEventListener('click', () => { sfx.ui(); openPick(ROOMS.length); });
@@ -5358,7 +5440,8 @@
 
       let pickRoom = 0, pickTeam = [];
       function openPick(i) {
-        if (i > ROOMS.length) return go('modes');
+        if (i < 0 || i > ROOMS.length) return go('modes');
+        if (i < ROOMS.length && bossFeito(i)) return go('modes');
         pickRoom = i; pickTeam = loadBossTeams()[i].slice();
         go('bosspick');
         renderPick();
@@ -5366,7 +5449,7 @@
       function renderPick() {
         const r = roomAt(pickRoom), sl = $('pkSlots'), ro = $('pkRoster');
         $('pkTitle').textContent = r.n + ' · ' + r.name;
-        $('pkInfo').innerHTML = (pickRoom >= ROOMS.length ? 'Vida inicial <b>' + short(r.hp) + '</b> · cresce a cada vitória · cada boss em <b>' + fmtT(BOSS_LIMIT) + '</b>. ' : 'Vida <b>' + short(r.hp) + '</b> · fraco a <b>' + r.tag + '</b> · derrote em <b>' + fmtT(BOSS_LIMIT) + '</b> ou falha. ') + 'Escolha até 3 unidades (o Silver pode ocupar o lugar do Atacante).';
+        $('pkInfo').innerHTML = (pickRoom >= ROOMS.length ? 'Vida inicial <b>' + short(r.hp) + '</b> · cresce a cada vitória · cada boss em <b>' + fmtT(BOSS_LIMIT) + '</b>. ' : 'Vida <b>' + short(r.hp) + '</b> · fraco a <b>' + r.tag + '</b> · derrote em <b>' + fmtT(BOSS_LIMIT) + '</b> ou falha. ') + (pickRoom < ROOMS.length ? (Sis.rankAviso() ? '<b>' + Sis.rankAviso() + '</b> ' : '') + 'Personagens que venceram outro boss nesta semana ficam bloqueados aqui. ' : '') + 'Escolha até 3 unidades.';
         $('pkBox').style.setProperty('--c', r.color);
         sl.textContent = ''; ro.textContent = '';
         for (let k = 0; k < 3; k++) {
@@ -5374,17 +5457,19 @@
           b.type = 'button'; b.className = 'slot';
           if (id) {
             b.style.setProperty('--c', ROSTER[id].color);
-            b.innerHTML = fighterIcon(id) + '<b>' + ROSTER[id].name + '</b><small>tirar</small>';
+            b.innerHTML = fighterIcon(id) + '<b>' + ROSTER[id].name + '</b>' + copStars(cop(id)) + '<small>tirar</small>';
             b.addEventListener('click', () => { sfx.ui(); pickTeam.splice(k, 1); renderPick(); });
           } else { b.classList.add('empty'); b.innerHTML = '<b>Vazio</b>'; b.disabled = true; }
           sl.appendChild(b);
         }
+        const bl = pickRoom < ROOMS.length ? bloqueados(pickRoom) : {};
         for (const id in ROSTER) {
           if (!save.owned.includes(id)) continue;
           const c = ROSTER[id], used = pickTeam.includes(id), b = document.createElement('button');
-          b.type = 'button'; b.className = 'card' + (used ? ' used' : '');
+          b.type = 'button'; b.className = 'card' + (used ? ' used' : '') + (bl[id] !== undefined ? ' travado' : '');
+          if (bl[id] !== undefined) b.disabled = true;
           b.style.setProperty('--c', c.color);
-          b.innerHTML = fighterIcon(id) + '<span><b>' + c.name + '</b><small>' + c.role + '</small><em>' + (used ? 'No time' : pickTeam.length >= 3 ? 'Time cheio' : 'Colocar') + '</em></span>';
+          b.innerHTML = fighterIcon(id) + '<span><b>' + c.name + '</b>' + copStars(cop(id)) + '<small>' + c.role + '</small><em>' + (bl[id] !== undefined ? 'Usado no Boss ' + (bl[id] + 1) : used ? 'No time' : pickTeam.length >= 3 ? 'Time cheio' : 'Colocar') + '</em></span>';
           b.addEventListener('click', () => {
             sfx.ui();
             if (used) pickTeam.splice(pickTeam.indexOf(id), 1); else if (pickTeam.length < 3) pickTeam.push(id); else return;
@@ -5411,7 +5496,7 @@
         const TZ = '-03:00';
         const STORE_KEY = 'build6.live';
         const ID_RE = /^[a-z0-9][a-z0-9_-]{0,31}$/i;
-        const CALM = ['menu', 'gacha', 'team', 'build', 'modes', 'options', 'credits'];
+        const CALM = ['menu', 'gacha', 'team', 'build', 'modes', 'options', 'credits', 'conta', 'correio', 'missoes', 'ranking'];
         const warn = m => console.warn('[live] ' + m);
         const inRoster = x => typeof x === 'string' && Object.prototype.hasOwnProperty.call(ROSTER, x);
 
@@ -5453,6 +5538,18 @@
             out.announcements.push({ id, title, text, startMs, endMs, tipo: TXT.tipos[a.tipo] ? a.tipo : 'aviso',
               img: urlImagem(a.imagem), itens: (Array.isArray(a.itens) ? a.itens : []).slice(0, 30).map(x => str(x, 200)).filter(Boolean),
               popup: a.popup !== false, banner: str(a.banner, 32), data: str(a.inicio || a.start, 10) });
+          }
+          out.correio = [];
+          const seenM = new Set();
+          for (const m of (Array.isArray(raw.correio) ? raw.correio : []).slice(0, 60)) {
+            if (!m || typeof m !== 'object') continue;
+            const id = str(m.id, 64), titulo = str(m.titulo, 80), texto = str(m.texto, 1500);
+            if (!id || seenM.has(id) || !titulo) continue;
+            const startMs = parseWhen(m.inicio, false), endMs = parseWhen(m.fim, true);
+            if (Number.isNaN(startMs) || Number.isNaN(endMs)) continue;
+            const rec = Sis.limparRec(m.recompensas, inRoster);
+            seenM.add(id);
+            out.correio.push({ id: 'g:' + id, titulo, texto, rec, startMs, endMs });
           }
           out.versao = str(raw.versao, 20);
           for (const b of (Array.isArray(raw.banners) ? raw.banners : []).slice(0, 12)) {
@@ -5513,6 +5610,7 @@
         }
 
         const activeBanners = () => { const t = now(); return cfg ? cfg.banners.filter(b => t >= b.startMs && t < b.endMs) : []; };
+        const activeMails = () => { const t = now(); return cfg && cfg.correio ? cfg.correio.filter(m => t >= m.startMs && t < m.endMs) : []; };
         const activeAnns = () => { const t = now(); return cfg ? cfg.announcements.filter(a => t >= a.startMs && t < a.endMs) : []; };
         function recompute() {
           const act = activeBanners();
@@ -5521,6 +5619,7 @@
           else if (screen === 'gacha' && !pull) refreshBanner();
           updateAnnBadge();
           maybeAnnounce();
+          Sis.correioMudou();
         }
 
         function renderAnn() {
@@ -5586,7 +5685,7 @@
         return {
           init, novaVersao, atualizar, poll, now, parseWhen, sanitize, recompute, POLL_MS,
           onScreen() { if (!$('boot') && screen !== 'news') maybeAnnounce(); showUpdate(); },
-          anns: activeAnns,
+          anns: activeAnns, mails: activeMails,
           markSeen() { activeAnns().forEach(a => { if (!save.seenAnn.includes(a.id)) save.seenAnn.push(a.id); }); persist(); updateAnnBadge(); },
           info: () => ({ status, timeSrc, offset, now: now(), banners: activeBanners().map(b => b.id), announcements: activeAnns().map(a => a.id) })
         };
@@ -5657,5 +5756,10 @@
         $('bootGo').hidden = false;
       }
       $('bootGo').addEventListener('click', () => { sfx.unlock(); $('boot').remove(); Live.onScreen(); });
+      Sis.iniciar({
+        save, persist, exportar, carregar, go, sfx, ROSTER, fighterIcon, darPersonagem,
+        now: Live.now, mails: Live.mails, tela: () => screen,
+        refresh() { applyNumFont(); syncSoundBtns(); if (screen !== 'play' && screen !== 'result' && screen !== 'bosspick') go(screen); }
+      });
       iniciar();
     })();

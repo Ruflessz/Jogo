@@ -1,6 +1,21 @@
 {
-  "versao": "1.0.0",
+  "versao": "1.1.0",
   "noticias": [
+    {
+      "id": "v1-1-0",
+      "tipo": "patch",
+      "titulo": "Versão 1.1.0: Maré Argêntea",
+      "texto": "Novo nome e muitas novidades:",
+      "itens": [
+        "Contas com progresso na nuvem",
+        "Cópias de personagem (até 5 estrelas)",
+        "Login diário, missões diárias e semanais",
+        "Correio de recompensas",
+        "Provas com 1 vitória por semana e ranking com prêmio",
+        "Tiros agora são limitados"
+      ],
+      "inicio": "2026-12-17"
+    },
     {
       "id": "n1797460504935",
       "tipo": "patch",
@@ -91,6 +106,24 @@
         "vel",
         "mir"
       ]
+    }
+  ],
+  "correio": [
+    {
+      "id": "presente-lancamento",
+      "titulo": "Presente de lançamento",
+      "texto": "Os tiros agora são limitados. Para compensar, aqui vão alguns para você começar. Boas invocações!",
+      "recompensas": [
+        {
+          "tipo": "tiros",
+          "qtd": 20
+        },
+        {
+          "tipo": "nucleos",
+          "qtd": 100
+        }
+      ],
+      "inicio": "2026-12-17"
     }
   ]
 }

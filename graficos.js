@@ -5,7 +5,7 @@ const PRESETS = {
   alta: { dpr: 2, particulas: 280, brilho: 1, flash: 1 }
 };
 const gfx = { q: (navigator.hardwareConcurrency || 8) <= 4 ? 'media' : 'alta', fps: 60, tremor: 1, contador: false };
-try { Object.assign(gfx, JSON.parse(localStorage.getItem('marinheira.gfx'))); } catch (_) {}
+try { Object.assign(gfx, JSON.parse(localStorage.getItem('mare.gfx') || localStorage.getItem('marinheira.gfx'))); } catch (_) {}
 const GRAF = {};
 let avisarGraficos = () => {};
 const aoMudarGraficos = fn => { avisarGraficos = fn; };
@@ -23,7 +23,7 @@ function aplicarGraficos() {
 }
 function mudar(chave, valor) {
   gfx[chave] = valor;
-  try { localStorage.setItem('marinheira.gfx', JSON.stringify(gfx)); } catch (_) {}
+  try { localStorage.setItem('mare.gfx', JSON.stringify(gfx)); } catch (_) {}
   aplicarGraficos();
 }
 let quadros = 0, marca = 0;

@@ -1,6 +1,6 @@
-const CACHE = 'marinheira-app';
+const CACHE = 'mare-argentea-app';
 const ARQUIVOS = ['./', 'index.html', 'manifest.json', 'estilo.css', 'bodoni.woff2',
-  'strings.js', 'constantes.js', 'personagens.js', 'graficos.js', 'jogo.js',
+  'strings.js', 'constantes.js', 'personagens.js', 'graficos.js', 'nuvem.js', 'sistemas.js', 'sistemas.css', 'jogo.js',
   'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', e => {
@@ -8,12 +8,12 @@ self.addEventListener('install', e => {
 });
 self.addEventListener('activate', e => {
   e.waitUntil(caches.keys()
-    .then(ks => Promise.all(ks.filter(k => k.startsWith('marinheira-') && k !== CACHE).map(k => caches.delete(k))))
+    .then(ks => Promise.all(ks.filter(k => (k.startsWith('marinheira-') || k.startsWith('mare-')) && k !== CACHE).map(k => caches.delete(k))))
     .then(() => self.clients.claim()));
 });
 self.addEventListener('fetch', e => {
   const url = new URL(e.request.url);
-  if (e.request.method !== 'GET' || url.pathname.endsWith('/config.json')) return;
+  if (e.request.method !== 'GET' || url.pathname.endsWith('/config.json') || /supabase\.(co|in)$/.test(url.hostname)) return;
   const local = url.origin === location.origin;
   if (!local && !/fonts\.(googleapis|gstatic)\.com$/.test(url.hostname)) return;
   e.respondWith((async () => {

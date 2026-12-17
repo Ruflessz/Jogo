@@ -1,5 +1,5 @@
 
-const VERSAO='1.0.0';
+const VERSAO='1.1.0';
 const DMG_CAP = 9999999999;
       const CARGA_MAX = 5, CARGA_BONUS = 0.6;
       const FLUXO_MAX = 6, FLUXO_BONUS = 0.5;
@@ -104,3 +104,51 @@ const DMG_CAP = 9999999999;
         (color ? ' style="color:' + color + '"' : '') + '>' + ICONS[name] + '</svg>';
 
       const FEATURED_RATE = 0.7;
+
+// ===== economia, progressão e sistemas online (edite aqui os números) =====
+
+// Tiros (invocações). Não são mais infinitos.
+const TIROS = { inicial: 30, custo1: 1, custo10: 10 };
+
+// Cópias de personagem (5★ repetido). Cada cópia soma ao dano próprio e à potência do kit.
+// Com 5 cópias: dano ×(1 + 5*dano) e efeitos do kit ×(1 + 5*kit).
+const COPIA = { max: 5, dano: 0.15, kit: 0.08, excesso: 60 /* núcleos ao passar do máximo */ };
+
+// Provas semanais (reset toda segunda 00:00, horário de Brasília)
+const PROVAS = {
+  tirosPorBoss: 5,       // 3 bosses x 5 = 15 tiros por semana
+  nucleosPorBoss: 100,
+  topRanking: 5,         // quem entra no top
+  premioRanking: 15      // tiros pelo top (enviados por correio ao fechar a semana; mantenha igual no supabase.sql)
+};
+
+// Login diário: ciclo de 7 dias (conta por dia coletado)
+const LOGIN = [
+  [{ tipo: 'tiros', qtd: 1 }],
+  [{ tipo: 'nucleos', qtd: 30 }],
+  [{ tipo: 'tiros', qtd: 1 }],
+  [{ tipo: 'nucleos', qtd: 50 }],
+  [{ tipo: 'tiros', qtd: 2 }],
+  [{ tipo: 'nucleos', qtd: 80 }],
+  [{ tipo: 'tiros', qtd: 3 }]
+];
+
+// Missões. ev = evento contado; meta = quantidade; rec = recompensas
+const MISSOES = {
+  diaria: [
+    { id: 'd_luta',   t: 'Entrar em uma luta (Treino, Prova ou Infinito)', ev: 'luta',    meta: 1,  rec: [{ tipo: 'nucleos', qtd: 15 }] },
+    { id: 'd_skill',  t: 'Usar 30 habilidades',                            ev: 'skill',   meta: 30, rec: [{ tipo: 'tiros', qtd: 1 }] },
+    { id: 'd_inf',    t: 'Derrotar 3 Sentinelas no Infinito',              ev: 'inf',     meta: 3,  rec: [{ tipo: 'tiros', qtd: 1 }] },
+    { id: 'd_inv',    t: 'Fazer 3 invocações',                             ev: 'invocar', meta: 3,  rec: [{ tipo: 'nucleos', qtd: 20 }] },
+    { id: 'd_build',  t: 'Melhorar uma peça na Build',                     ev: 'build',   meta: 1,  rec: [{ tipo: 'nucleos', qtd: 20 }] }
+  ],
+  diariaBonus: [{ tipo: 'tiros', qtd: 1 }],
+  semanal: [
+    { id: 'w_dias',   t: 'Coletar o login diário em 5 dias',               ev: 'login',   meta: 5,   rec: [{ tipo: 'tiros', qtd: 2 }] },
+    { id: 'w_skill',  t: 'Usar 400 habilidades',                           ev: 'skill',   meta: 400, rec: [{ tipo: 'tiros', qtd: 2 }] },
+    { id: 'w_inf',    t: 'Derrotar 15 Sentinelas no Infinito',             ev: 'inf',     meta: 15,  rec: [{ tipo: 'tiros', qtd: 3 }] },
+    { id: 'w_inv',    t: 'Fazer 30 invocações',                            ev: 'invocar', meta: 30,  rec: [{ tipo: 'tiros', qtd: 2 }] },
+    { id: 'w_prova',  t: 'Vencer 2 provas na semana',                      ev: 'prova',   meta: 2,   rec: [{ tipo: 'nucleos', qtd: 150 }] }
+  ],
+  semanalBonus: [{ tipo: 'tiros', qtd: 3 }]
+};
