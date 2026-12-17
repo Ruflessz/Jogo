@@ -2,8 +2,8 @@
 // Sem URL/chave abaixo o jogo funciona normalmente no modo local (sem conta online e sem ranking).
 // Passo a passo no LEIA-ME.md.
 const NUVEM_CONFIG = {
-  url: '',      // ex.: 'https://abcdxyz.supabase.co'
-  chave: '',    // chave "Publishable key" (sb_publishable_...) ou a antiga "anon public". NUNCA a secret (é pública por design; a segurança está nas regras do supabase.sql)
+  url: 'https://jbzswcnkkjtvwheceubx.supabase.co',      // ex.: 'https://abcdxyz.supabase.co'
+  chave: 'sb_publishable_5sbK-Fa5VLmFYvc-CKwubw_5z-zGZNT',    // chave "Publishable key" (sb_publishable_...) ou a antiga "anon public". NUNCA a secret (é pública por design; a segurança está nas regras do supabase.sql)
   dominio: 'mare-argentea.app' // domínio fictício para transformar usuário em e-mail
 };
 
