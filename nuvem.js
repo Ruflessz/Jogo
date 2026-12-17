@@ -3,7 +3,7 @@
 // Passo a passo no LEIA-ME.md.
 const NUVEM_CONFIG = {
   url: '',      // ex.: 'https://abcdxyz.supabase.co'
-  chave: '',    // chave "anon public" do projeto (é pública por design; a segurança está nas regras do supabase.sql)
+  chave: '',    // chave "Publishable key" (sb_publishable_...) ou a antiga "anon public". NUNCA a secret (é pública por design; a segurança está nas regras do supabase.sql)
   dominio: 'mare-argentea.app' // domínio fictício para transformar usuário em e-mail
 };
 
@@ -31,7 +31,7 @@ const Nuvem = (() => {
     if (!ativa) throw new Erro('Nuvem não configurada', 'off');
     const h = { apikey: C.chave, 'Content-Type': 'application/json', ...headers };
     if (auth && ses) h.Authorization = 'Bearer ' + ses.token;
-    else h.Authorization = 'Bearer ' + C.chave;
+    else if (/^eyJ/.test(C.chave)) h.Authorization = 'Bearer ' + C.chave; // chave antiga (JWT); as novas sb_publishable_ vão só em apikey
     const ctl = new AbortController(), to = setTimeout(() => ctl.abort(), 12000);
     let r;
     try { r = await fetch(C.url + path, { method, headers: h, body: body === undefined ? undefined : JSON.stringify(body), signal: ctl.signal }); }
