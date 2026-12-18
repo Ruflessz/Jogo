@@ -87,6 +87,15 @@ const ROSTER = {
             { n: 'Eco Retardado', fx: 'Ruptura+Colapso · eco', cd: 7 },
             { n: 'Colapso Prisma', fx: 'cresce com debuffs' }
           ]
+        },
+        gol: {
+          name: 'Golla', short: 'GOL', color: '#e63946', eye: '#fff4f4', atk: 1400,
+          role: 'Suporte All-Round: debuffs, campo de Natal & presentes', gol: true,
+          s: [
+            { n: 'Enfeites de Natal', fx: 'debuffs · DoT 20s', cd: 10 },
+            { n: 'Campo de Natal', fx: 'buffs · Overbreak', cd: 12 },
+            { n: 'Torre de Presentes', fx: 'registra 20s' }
+          ]
         }
       };
 
@@ -118,6 +127,12 @@ const ROSTER = {
           title: 'Banner: Nicho',
           desc: 'Suporte & Debuff/Sub-DPS',
           pool: ['vel', 'mir']
+        },
+        natal: {
+          tab: 'Natal (Golla)', color: '#e63946',
+          title: 'Banner: Natal',
+          desc: 'Natal · Suporte All-Round, Debuffs & Presentes',
+          pool: ['gol', 'iri']
         }
       };
 

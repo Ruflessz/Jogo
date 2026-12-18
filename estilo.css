@@ -1001,6 +1001,10 @@
       .dock-r .mbtn.main { min-height:88px; }
       .mlink { padding:2px; }
     }
+    .gauge .gl1 i.on { background: #ff5468; box-shadow: 0 0 6px rgba(255, 84, 104, 0.7); }
+    .gauge .gl2 i.on { background: #35c98a; box-shadow: 0 0 6px rgba(53, 201, 138, 0.7); }
+    .member.locked { opacity: 0.5; filter: grayscale(0.7); }
+    .member.locked .badge { background: #e63946; color: #fff; border-color: #fff; }
     .gauge .sv2 i.on { background: var(--sil); box-shadow: 0 0 6px rgba(207, 216, 236, 0.75); }
     .gauge .kb1 i.on { background: #ff9a3d; box-shadow: 0 0 6px rgba(255, 154, 61, 0.7); }
     .gauge .kb2 i.on { background: var(--kit); box-shadow: 0 0 6px rgba(47, 214, 181, 0.7); }

@@ -1,5 +1,5 @@
 
-const VERSAO='1.1.0';
+const VERSAO='1.2.0';
 const DMG_CAP = 9999999999;
       const CARGA_MAX = 5, CARGA_BONUS = 0.6;
       const FLUXO_MAX = 6, FLUXO_BONUS = 0.5;
@@ -47,6 +47,18 @@ const DMG_CAP = 9999999999;
         m: { s1: 6, s2: 10, bar: 4, ult: { open: 20, rain: 5, slam: 40 } }
       };
 
+      // Golla · suporte natalina (valores em um lugar só)
+      const GOL = {
+        vuln: 0.5,                 // vulnerabilidade: +50% de todo dano recebido
+        def: 6,                    // DEF −600% (o −90% do Debuffer vira ×0,95; aqui 0,5 + 0,5×6 = ×3,5)
+        expo: 2,                   // exposto: +200% de dano recebido (×3)
+        dots: 2, dotLeft: 20,      // stacks de cada DoT que a S1 aplica e duração do DoT
+        field: { cm: 2, cr: 0.7, dot: 2, rec: 1.5, chainEvery: 1.6 }, // crít ×3, +70% taxa crít, DoT ×3, recarga +150%
+        amp: 0.5, ampDur: 15,      // depois da torre cair: buffs +50% por 15s
+        ult: { dur: 20, share: 0.5, gifts: 20 },
+        m: { b: [1, 1.25, 1.75], s1: 6, s2: 6 }
+      };
+
       const EFFECTS = {
         fury:    { c: '#ffc53d', dur: 20, icon: 'sword' },
         eye:     { c: '#ffc53d', dur: 20, icon: 'cross' },
@@ -67,7 +79,14 @@ const DMG_CAP = 9999999999;
         reaw:    { c: '#dfe8ff', dur: SIL.ultDur, icon: 'sword' },
         guia:    { c: '#ffb86b', dur: 15, icon: 'bolt' },
         aurora:  { c: '#ffe9a6', dur: 15, icon: 'bolt' },
-        fiss:    { c: '#ff9ad5', dur: 14, icon: 'target', deb: true }
+        fiss:    { c: '#ff9ad5', dur: 14, icon: 'target', deb: true },
+        gvuln:   { c: '#ff5468', dur: 20, icon: 'gift', deb: true },
+        gdef:    { c: '#ffb347', dur: 20, icon: 'orn', deb: true },
+        gexp:    { c: '#ff7a59', dur: 20, icon: 'target', deb: true },
+        girr:    { c: '#7fd6ff', dur: 20, icon: 'snow', deb: true },
+        gfield:  { c: '#35c98a', dur: 20, icon: 'tree' },
+        gamp:    { c: '#ffe27a', dur: GOL.ampDur, icon: 'star' },
+        gult:    { c: '#ff4d6d', dur: GOL.ult.dur, icon: 'gift' }
       };
 
       const DOTS = {
@@ -97,7 +116,11 @@ const DMG_CAP = 9999999999;
         poison: '<path d="M8 2h8v3h-1.5v3.2C18 9.4 20 12.4 20 15.5 20 19.5 16.5 22 12 22s-8-2.5-8-6.5c0-3.1 2-6.1 5.5-7.3V5H8z"/><circle cx="9.5" cy="15" r="2" fill="#121723"/><circle cx="14.5" cy="18" r="1.5" fill="#121723"/>',
         drop: '<path d="M12 1C9 7 5 11 5 15.5a7 7 0 0 0 14 0C19 11 15 7 12 1z"/>',
         bolt: '<path d="M13 1L4 14h6l-1 9 11-14h-7z"/>',
-        rupt: '<path fill-rule="evenodd" d="M12 1l9 7-3 3 3 3-9 9-9-9 3-3-3-3zm-.8 5.5L9 11l2.3 2.4-1.8 4.6 5-6.2-2.6-2.2z"/>'
+        rupt: '<path fill-rule="evenodd" d="M12 1l9 7-3 3 3 3-9 9-9-9 3-3-3-3zm-.8 5.5L9 11l2.3 2.4-1.8 4.6 5-6.2-2.6-2.2z"/>',
+        gift: '<path d="M3 8h18v4H3zM4 13h16v9H4z"/><path d="M11 8h2v14h-2z" fill="#121723"/><path d="M12 8C8.5 8 6.5 3.5 9.4 2.6S13.6 5.6 12 8zm0 0c3.5 0 5.5-4.5 2.6-5.4S10.4 5.6 12 8z"/>',
+        tree: '<path d="M12 1l5 7h-3l4 6h-4l5 7H5l5-7H6l4-6H7z"/><path d="M11 21h2v2h-2z"/>',
+        orn: '<rect x="10" y="1.5" width="4" height="4" rx="1"/><circle cx="12" cy="14" r="8"/><path d="M5.5 12.5q6.5 4 13 0" fill="none" stroke="#121723" stroke-width="1.6"/>',
+        snow: '<path d="M11 1h2v22h-2zM1 11h22v2H1zM3.5 4.9l1.4-1.4 15.6 15.6-1.4 1.4zM19.1 3.5l1.4 1.4-15.6 15.6-1.4-1.4z"/>'
       };
       const svgIcon = (name, color) =>
         '<svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"' +

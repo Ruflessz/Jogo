@@ -1,6 +1,22 @@
 {
-  "versao": "1.1.0",
+  "versao": "1.2.0",
   "noticias": [
+    {
+      "id": "v1-2-0",
+      "tipo": "patch",
+      "titulo": "Versão 1.2.0: Natal com a Golla",
+      "texto": "Chegou a Golla, a Suporte All-Round de Natal! Ela enfraquece o inimigo, turbina o time inteiro e ainda devolve metade do dano da equipe em uma torre de presentes.",
+      "itens": [
+        "GOLLA, SUPORTE ALL-ROUND",
+        "Enfeites de Natal: abre um portal sobre o inimigo e aplica Vulnerabilidade (+50% de dano recebido), DEF −600%, Exposto (+200% de dano recebido) e Irrevogável (DoTs aplicam duas vezes). O DoT dura 20 segundos",
+        "Campo de Natal: duendes nas bordas do mapa e neve por 20 segundos. Dá dano crítico, taxa crítica, dano de DoT e recarga ao time, e qualquer unidade pode causar Overbreak. Com Chain no time, força os Chains de todos",
+        "Torre de Presentes: registra todo o dano da equipe por 20 segundos enquanto a Golla empilha presentes fora de campo (não dá para trocar para ela). Os efeitos das skills são estendidos e, quando a torre cai, ela causa 50% do dano registrado. Depois, os buffs ficam 50% mais fortes por 15 segundos",
+        "Passiva: com a Golla na conta, o cenário ganha árvores de Natal e neve. Dá para desligar em Opções",
+        "Banner Natal (Golla) já disponível"
+      ],
+      "inicio": "2026-12-18",
+      "banner": "natal"
+    },
     {
       "id": "v1-1-0",
       "tipo": "patch",
@@ -80,6 +96,22 @@
         "lyr",
         "kai"
       ]
+    },
+    {
+      "id": "natal",
+      "title": "Banner: Natal",
+      "tab": "Natal (Golla)",
+      "desc": "Natal · Suporte All-Round, Debuffs & Presentes",
+      "pool": [
+        "gol",
+        "iri"
+      ],
+      "featured": [
+        "gol"
+      ],
+      "start": "2026-12-18",
+      "end": "2027-01-06",
+      "rerun": false
     },
     {
       "id": "reawake",

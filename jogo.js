@@ -18,7 +18,7 @@
       const vazio = () => ({
         owned: [...STARTERS],
         team: [...STARTERS],
-        pity: { praga: 0, corrente: 0, reawake: 0, nicho: 0 },
+        pity: { praga: 0, corrente: 0, reawake: 0, nicho: 0, natal: 0 },
         muted: false, opts: { numFont: 'fancy' }, seenAnn: [],
         mats: 0, bld: {}, infBest: 0, hist: [],
         tiros: TIROS.inicial, cop: {}, log: { ult: '', n: 0 },
@@ -42,6 +42,7 @@
         if (Array.isArray(s.seenAnn)) save.seenAnn = s.seenAnn.filter(x => typeof x === 'string').slice(-200);
         if (typeof s.muted === 'boolean') save.muted = s.muted;
         if (s.opts && s.opts.numFont === 'simple') save.opts.numFont = 'simple';
+        if (s.opts && s.opts.xmas === false) save.opts.xmas = false;
         if (Array.isArray(s.hist)) save.hist = s.hist.slice(0, 100);
         save.mats = Math.max(0, +s.mats || 0); save.infBest = s.infBest | 0;
         if (s.bld && typeof s.bld === 'object') save.bld = s.bld;
@@ -334,13 +335,15 @@
         lyraPulseCd: 0,
         sa: null, reawOn: false, silFin: false,
         bombs: 0, kitPend: 0, bombTick: 1, bar: null,
-        sup: { atk: 0, sil: 0 }
+        sup: { atk: 0, sil: 0 },
+        gol: null, ga: null, golChain: 0, golChainI: 0, ornT: 0, golFieldAt: -99, golPortalAt: -99
       };
       const player = { x: -2.3, z: 1.7, y: 0, yaw: 2.2, dash: null, jump: null, spin: 0, bump: 0, moving: false, swing: 0 };
       const cam = { x: -0.9, z: 0.7 };
 
       let queue = [], nums = [], parts = [], slashes = [], rings = [], orbs = [], pops = [], ghosts = [];
       let beams = [], fieldActors = [], callouts = [];
+      let gifts = [], orns = [];
       let banner = null, cine = null;
       let hits = [], total = 0, best = 0, firstHit = null;
 
@@ -362,10 +365,11 @@
         time = freeze = shake = flash = dim = crackT = 0;
         queue = []; nums = []; parts = []; slashes = []; rings = []; orbs = []; pops = []; ghosts = [];
         beams = []; fieldActors = []; callouts = [];
+        gifts = []; orns = [];
         banner = cine = null;
         hits = []; total = best = 0; firstHit = null;
         for (const id in EFFECTS) timers[id] = 0;
-        for (const id in DOTS) dots[id] = { stacks: 0, left: 0, tick: 0, atk: 0 };
+        for (const id in DOTS) dots[id] = { stacks: 0, left: 0, tick: 0, atk: 0, gol: false };
         for (const id in ROSTER) {
           st.cd[id] = [0, 0];
           st.charges[id] = [ROSTER[id].s[0].maxCharges || 1, ROSTER[id].s[1].maxCharges || 1];
@@ -380,7 +384,8 @@
           chainStacks: 0, activeFieldAct: null, forcedEntry: false, lyraField: 0, lyraPulseCd: 0,
           sa: null, reawOn: false, silFin: false,
           bombs: 0, kitPend: 0, bombTick: 1, bar: null,
-          sup: { atk: 0, sil: 0 }
+          sup: { atk: 0, sil: 0 },
+          gol: null, ga: null, golChain: 0, golChainI: 0, ornT: 0, golFieldAt: -99, golPortalAt: -99
         });
         Object.assign(player, { x: -2.3, z: 1.7, y: 0, yaw: 2.2, dash: null, jump: null, spin: 0, bump: 0, moving: false, swing: 0 });
         Object.assign(dummy, { shake: 0, flash: 0, alive: true });
@@ -393,26 +398,32 @@
         const crit = timers.eye > 0 || symph || timers.aurora > 0;
         const kCrit = Math.max(timers.eye > 0 ? kp('buf') : 1, symph ? kp('lyr') : 1, timers.aurora > 0 ? kp('vel') : 1);
         const kDot = Math.max(kCrit, timers.sight > 0 ? kp('iri') : 1);
+        // Golla: campo de Natal (buffs) e debuffs dos enfeites. A torre de presentes amplifica os buffs em +50%.
+        const gf = timers.gfield > 0, ga = timers.gamp > 0 ? 1 + GOL.amp : 1, kg = kp('gol');
+        const gCr = gf ? GOL.field.cr * ga * kg : 0;
+        const gCm = gf ? 1 + GOL.field.cm * ga * kg : 1;
         return {
           atk:     (timers.fury > 0 ? 10 * kp('buf') : symph ? 10 * kp('lyr') : 1) * (timers.guia > 0 ? 8 * kp('vel') : 1),
-          cr:      crit ? 1 : 0.3,
-          cm:      crit ? 6 * kCrit : 1.5,
+          cr:      (crit ? 1 : 0.3) + gCr,
+          cm:      (crit ? 6 * kCrit : 1.5) * gCm,
           final:   (timers.apo > 0 ? 5 * kp('buf') : symph ? 5 * kp('lyr') : 1) * (timers.aurora > 0 ? 5 * kp('vel') : 1),
-          def:     (timers.brk > 0 || symph) ? 0.95 : 0.5,
+          def:     Math.max((timers.brk > 0 || symph) ? 0.95 : 0.5, timers.gdef > 0 ? 0.5 + 0.5 * GOL.def * kg : 0),
           vuln:    timers.mark > 0 ? 5 * K('deb', 'mir') : 1,
           col:     timers.col > 0 ? 4 * K('deb', 'mir', 'nox', 'vel') : 1,
-          dcr:     crit || timers.sight > 0 ? 1 : 0.25,
-          dcm:     crit || timers.sight > 0 ? 6 * kDot : 1.5,
+          dcr:     (crit || timers.sight > 0 ? 1 : 0.25) + gCr,
+          dcm:     (crit || timers.sight > 0 ? 6 * kDot : 1.5) * gCm,
           amp:     timers.bloom > 0 ? 5 * kp('iri') : 1,
           curse:   timers.curse > 0 ? 5 * K('nox', 'mir') : 1,
           frenzy:  timers.frenzy > 0 ? 3 * K('nox', 'mir') : 1,
           chain:   timers.chain > 0 ? chainMult() : 1,
           swapDmg: symph ? 10 * kp('lyr') : (timers.swapAmp > 0 ? 6 * kp('lyr') : 1),
           kVuln:   timers.kVuln > 0 ? 2.5 * kp('kai') : 1,
-          rupt:    (timers.rupt > 0 ? 1.5 * K('sil', 'mir') : 1) * (timers.fiss > 0 ? 2 * kp('mir') : 1)
+          rupt:    (timers.rupt > 0 ? 1.5 * K('sil', 'mir') : 1) * (timers.fiss > 0 ? 2 * kp('mir') : 1),
+          g:       (timers.gvuln > 0 ? 1 + GOL.vuln * kg : 1) * (timers.gexp > 0 ? 1 + GOL.expo * kg : 1),
+          gdot:    gf ? 1 + GOL.field.dot * ga * kg : 1
         };
       }
-      const baseMult = b => b.atk * b.def * b.final * b.vuln * b.col * b.rupt;
+      const baseMult = b => b.atk * b.def * b.final * b.vuln * b.col * b.rupt * b.g;
       const totalStacks = () => Object.values(dots).reduce((a, d) => a + d.stacks, 0);
 
       // silver \u00b7 atacante reawake
@@ -444,15 +455,18 @@
       function deal(v, crit, opt, target) {
         const tgt = target || getPrimaryTarget();
         v *= rnd(0.96, 1.04);
-        if (opt.who) v *= Build.mul(opt.who) * copDmg(opt.who);
-        v = Run.mod(v, crit, opt, tgt);
-        const free = !!opt.uncap && !opt.overbreak;
-        const overbreak = !!opt.overbreak || (free && !!opt.big && v > DMG_CAP);
+        if (opt.who && !opt.raw) v *= Build.mul(opt.who) * copDmg(opt.who);
+        if (!opt.raw) v = Run.mod(v, crit, opt, tgt);
+        const fOb = timers.gfield > 0 && !opt.raw && !opt.overbreak;      // Campo de Natal: qualquer unidade causa Overbreak
+        const soft = !!opt.soft || (fOb && !opt.big);
+        const free = (!!opt.uncap || fOb || !!opt.raw) && !opt.overbreak;
+        const overbreak = !!opt.overbreak || (free && (!!opt.big || fOb) && v > DMG_CAP);
         const capped = !overbreak && !free && v >= DMG_CAP;
         const brokenCap = overbreak && v > DMG_CAP;
         v = (overbreak || free) ? Math.round(v) : Math.min(DMG_CAP, Math.round(v));
 
         total += v;
+        if (st.gol && !opt.raw) st.gol.rec += v;      // Torre de Presentes: dano registrado
         best = Math.max(best, v);
         if (firstHit === null) firstHit = time;
         hits.push({ t: time, v });
@@ -462,14 +476,14 @@
         st.hitComboTimer = 2.5;
         st.hitPopTimer = 0.12;
 
-        spawnNumber(v, crit, capped, { ...opt, brokenCap }, tgt);
+        spawnNumber(v, crit, capped, { ...opt, soft, brokenCap }, tgt);
         if (!opt.dot || opt.big) {
           tgt.shake = Math.max(tgt.shake, opt.big ? 1 : 0.4);
           tgt.flash = opt.big ? 1 : 0.6;
           burst(tgt.x, 1, tgt.z, opt.color, opt.big ? 24 : 5, opt.big ? 7 : 3.5);
           if (!capped && !brokenCap && !opt.silentHit) sfx.hit(!!opt.big, crit);
         }
-        if (brokenCap && opt.soft) {
+        if (brokenCap && soft) {
           shake = Math.max(shake, 0.45);
           flash = Math.max(flash, 0.12);
         } else if (brokenCap) {
@@ -488,7 +502,7 @@
       function hit(id, mult, b, big, extra, target) {
         let v = ROSTER[id].atk * mult * baseMult(b), cr = b.cr, cm = b.cm;
         if (id === 'kit') {
-          v *= (1 + totalStacks() * 0.5) * b.amp;
+          v *= (1 + totalStacks() * 0.5) * b.amp * b.gdot;
           cr = Math.max(cr, b.dcr);
           cm = Math.max(cm, b.dcm);
         } else if (isChain(id)) {
@@ -505,7 +519,7 @@
         return r;
       }
 
-      const dotValue = (type, b) => dots[type].atk * DOT_COEF * dots[type].stacks * baseMult(b) * b.amp * b.curse * b.frenzy * kp(dots[type].who);
+      const dotValue = (type, b) => dots[type].atk * DOT_COEF * dots[type].stacks * baseMult(b) * b.amp * b.curse * b.frenzy * b.gdot * kp(dots[type].who);
 
       function dotTick(type, mult, big, row) {
         if (!dots[type].stacks) return 0;
@@ -528,7 +542,7 @@
 
       // kitsu \u00b7 bombas
 
-      const kitUnit = b => ROSTER.kit.atk * baseMult(b) * b.amp * b.curse * b.frenzy * (1 + totalStacks() * 0.5);
+      const kitUnit = b => ROSTER.kit.atk * baseMult(b) * b.amp * b.curse * b.frenzy * b.gdot * (1 + totalStacks() * 0.5);
       function kitOrbits() { return st.bombs >= 1 ? Math.min(6, 1 + Math.floor(Math.log10(st.bombs + 1) * 2)) : 0; }
       function kitFeed(n) {
         st.kitPend += n;
@@ -758,6 +772,19 @@
             else { slashArc('#ff5a47', 2); ring(tgt.x, tgt.z, '#e8eefc', 2.6, 0.35, 6); }
             hit('sil', SIL.m.b[step], buffSnapshot(), false, { silentHit: true }, tgt);
             st.energy.sil = Math.min(100, st.energy.sil + 3);
+          });
+          return;
+        }
+
+        if (id === 'gol') {
+          faceTarget();
+          player.bump = 1;
+          after(0.06, () => {
+            shootOrb(pick(GOL_COLORS), () => {
+              burst(tgt.x, 1, tgt.z, '#ffffff', 5, 3.5);
+              hit('gol', GOL.m.b[step], buffSnapshot(), false, { silentHit: true }, tgt);
+              st.energy.gol = Math.min(100, st.energy.gol + 3);
+            });
           });
           return;
         }
@@ -1116,6 +1143,102 @@
         });
       };
 
+      // golla · suporte natalina
+      const GOL_COLORS = ['#e63946', '#2fbf71', '#ffd84d', '#4f8dff', '#ff7ac3'];
+      const GOL_FX = ['gvuln', 'gdef', 'gexp', 'girr', 'gfield'];      // efeitos de skill que a torre de presentes estende
+      const giftSize = i => 0.62 - 0.01 * i;
+      const GIFT_Y = (() => { const a = [0]; for (let i = 0; i < GOL.ult.gifts; i++) a.push(a[i] + giftSize(i) * 0.5); return a; })();
+      const giftRib = i => i % 5 === 2 ? '#e63946' : '#ffe9a6';
+      const xmasOn = () => save.owned.includes('gol') && save.opts.xmas !== false;
+      const rechargeMul = () => timers.gfield > 0 ? 1 + GOL.field.rec * (timers.gamp > 0 ? 1 + GOL.amp : 1) * kp('gol') : 1;
+      function golSet(k, dur) { st.ga = { k, t: 0, dur }; }
+      const golPoseNow = () => st.ga && st.ga.k && st.ga.t < st.ga.dur ? { k: st.ga.k, p: clamp(st.ga.t / st.ga.dur, 0, 1) } : null;
+      const golTower = () => { const t = getPrimaryTarget(); return { x: t.x - 3.3, z: t.z - 2.7 }; };
+      const golSpot = () => { const w = golTower(); return { x: w.x + 1.6, z: w.z + 0.9 }; };
+
+      // neve (passiva da Golla e Campo de Natal)
+      const snow = Array.from({ length: 150 }, () => ({ x: rnd(-9, 9), y: rnd(0, 7), z: rnd(-8, 8), vy: rnd(0.6, 1.3), ph: rnd(0, 6.283), s: rnd(1.6, 3.2) }));
+      const snowCount = () => Math.min(snow.length, Math.round(GRAF.particulas * ((timers.gfield > 0 ? 0.5 : 0) + (xmasOn() ? 0.16 : 0))));
+      function updateSnow(dt) {
+        const n = snowCount();
+        for (let i = 0; i < n; i++) {
+          const f = snow[i];
+          f.y -= f.vy * dt;
+          if (f.y < 0) { f.y = 7; f.x = rnd(-9, 9); f.z = rnd(-8, 8); }
+        }
+      }
+
+      function updateGolla(dt) {
+        if (timers.gvuln > 0) {                      // enfeites caindo do portal
+          st.ornT -= dt;
+          if (st.ornT <= 0 && orns.length < 26) {
+            st.ornT = 0.2;
+            const t = getPrimaryTarget(), a = rnd(0, 6.283), r = rnd(0.2, 1.9);
+            orns.push({ x: t.x + Math.cos(a) * r, y: 4.2, z: t.z + Math.sin(a) * r, vy: -rnd(1, 3), t: 0, color: pick(GOL_COLORS), s: rnd(0.2, 0.3) });
+          }
+        }
+        if (timers.gfield > 0) golChainTick(dt);
+        const g = st.gol;
+        if (!g) return;
+        g.t += dt;
+        for (const k of GOL_FX) if (timers[k] > 0) timers[k] = EFFECTS[k].dur;        // efeitos estendidos até a torre cair
+        for (const ty in dots) if (dots[ty].gol && dots[ty].stacks) dots[ty].left = Math.max(dots[ty].left, GOL.dotLeft);
+        timers.gult = Math.max(0.01, g.dur - g.t);
+        const n = Math.min(GOL.ult.gifts, Math.floor(g.t / g.dur * (GOL.ult.gifts + 1)));
+        while (g.n < n) {
+          g.born[g.n] = g.t; g.n++;
+          const w = golTower();
+          ring(w.x, w.z, GOL_COLORS[g.n % 5], 1.4, 0.35, 4);
+          burst(w.x, GIFT_Y[g.n] + 0.3, w.z, GOL_COLORS[g.n % 5], 6, 3);
+          sfx.drop(g.n);
+        }
+        if (g.t >= g.dur) golFall();
+      }
+
+      // Campo de Natal: força os Chains dos aliados (um a cada poucos segundos)
+      function golChainTick(dt) {
+        st.golChain -= dt;
+        if (st.golChain > 0 || cine) return;
+        const list = save.team.filter(id => isChain(id) && id !== st.active);
+        if (!list.length) { st.golChain = 0.5; return; }
+        const id = list[st.golChainI++ % list.length], sk = pickMissingChainSkill(id);
+        const a = createFieldAction(id, sk, { detached: true, isSwap: true, x: player.x, z: player.z });
+        if (!a) { st.golChain = 0.25; return; }
+        st.golChain = GOL.field.chainEvery;
+        registerChainQS(id, sk);
+        callout('CHAIN FORÇADO · ' + ROSTER[id].short + '!', player.x, player.y + 2.2, player.z, '#35c98a');
+        sfx.quickswap();
+      }
+
+      // a torre cai: 50% do dano registrado da equipe
+      function golFall() {
+        const g = st.gol, t = getPrimaryTarget(), w = golTower();
+        st.gol = null; timers.gult = 0;
+        applyEffect('gamp', 'player');
+        const n = Math.max(6, g.n), each = g.rec * GOL.ult.share / n;
+        let sum = 0;
+        callout('A TORRE CAI!', w.x, GIFT_Y[Math.min(g.n, GOL.ult.gifts)] + 1.6, w.z, '#ffe9a6');
+        shake = Math.max(shake, 0.8); sfx.rumble();
+        for (let i = 0; i < n; i++) {
+          const gi = Math.min(i, Math.max(0, g.n - 1)), last = i === n - 1;
+          after(i * 0.08, () => {
+            gifts.push({ x0: w.x, y0: GIFT_Y[gi] + 0.2, z0: w.z, x1: t.x + rnd(-0.7, 0.7), z1: t.z + rnd(-0.7, 0.7), t: 0, dur: 0.55,
+              color: GOL_COLORS[gi % 5], rib: giftRib(gi), s: giftSize(gi) + 0.1, yaw: rnd(0, 6.283) });
+          });
+          after(i * 0.08 + 0.55, () => {
+            const v = deal(each, false, { big: last, soft: !last, raw: true, uncap: true, color: '#ffd84d', who: 'gol', silentHit: true }, t);
+            sum += v;
+            ring(t.x, t.z, GOL_COLORS[i % 5], 2.2 + (i % 3), 0.4, 6);
+            burst(t.x, 1.2, t.z, GOL_COLORS[i % 5], 10, 6);
+            sfx.drop(i);
+            if (last) {
+              shake = 1.6; flash = 0.9; freeze = 0.08; sfx.cap();
+              banner = { title: 'Torre de Presentes · ' + Math.round(GOL.ult.share * 100) + '% do dano registrado (' + short(g.rec) + ')', value: sum, t: 0 };
+            }
+          });
+        }
+      }
+
       const SKILLS = {
         atk: [
           () => {
@@ -1453,6 +1576,64 @@
               banner = { title: 'Colapso Prisma (' + n + ' debuffs), dano', value: v, t: 0 };
             });
           }
+        ],
+
+        gol: [
+          () => {                                    // Enfeites de Natal
+            const t = getPrimaryTarget();
+            st.lock = st.busy = time + 0.75; faceTarget();
+            golSet('snap', 0.75);
+            after(0.28, () => {
+              callout('*ESTALA!*', player.x, player.y + 2.1, player.z, '#ffe9a6');
+              ring(player.x, player.z, '#ffe9a6', 1.8, 0.35, 5);
+              burst(player.x, 1.1, player.z, '#ffe9a6', 14, 5);
+            });
+            after(0.5, () => {
+              ['gvuln', 'gdef', 'gexp', 'girr'].forEach(k => applyEffect(k, 'dummy'));
+              st.golPortalAt = time;
+              applyAll(GOL.dots, 'gol');
+              for (const ty in dots) if (dots[ty].stacks) { dots[ty].left = Math.max(dots[ty].left, GOL.dotLeft); dots[ty].gol = true; }
+              for (let i = 0; i < 3; i++) after(i * 0.1, () => ring(t.x, t.z, GOL_COLORS[i], 2.6 + i * 1.5, 0.6, 7));
+              for (let i = 0; i < 14; i++) after(i * 0.03, () => {
+                const a = rnd(0, 6.283), r = rnd(0.2, 2);
+                orns.push({ x: t.x + Math.cos(a) * r, y: 4.2, z: t.z + Math.sin(a) * r, vy: -rnd(2, 5), t: 0, color: pick(GOL_COLORS), s: rnd(0.2, 0.32) });
+              });
+              shake = Math.max(shake, 0.6); flash = Math.max(flash, 0.2);
+              callout('ENFEITES DE NATAL!', t.x, 2.7, t.z, '#ff8a96');
+              hit('gol', GOL.m.s1, buffSnapshot(), true, { silentHit: true }, t);
+            });
+          },
+          () => {                                    // Campo de Natal
+            st.lock = st.busy = time + 0.9;
+            golSet('raise', 0.9);
+            callout('JINGLE...', player.x, player.y + 2.1, player.z, '#9ff0c4');
+            after(0.4, () => {
+              applyEffect('gfield', 'player');
+              st.golFieldAt = time; st.golChain = 0.2;
+              for (let i = 0; i < 4; i++) after(i * 0.1, () => ring(player.x, player.z, i % 2 ? '#e63946' : '#35c98a', 3 + i * 2.2, 0.7, 8));
+              burst(player.x, 1, player.z, '#ffffff', 44, 8);
+              shake = Math.max(shake, 0.9); flash = Math.max(flash, 0.4); sfx.cap();
+              callout('CAMPO DE NATAL!', player.x, player.y + 2.4, player.z, '#9ff0c4');
+              hit('gol', GOL.m.s2, buffSnapshot(), true, { silentHit: true });
+            });
+          },
+          () => {                                    // Torre de Presentes
+            ultStart(1.5); dim = 1.5; faceTarget();
+            golSet('raise', 1.3);
+            ring(player.x, player.z, '#e63946', 3, 0.6, 7);
+            callout('PRESENTES PARA TODOS!', player.x, player.y + 2.3, player.z, '#ffe9a6');
+            after(0.7, () => {
+              st.gol = { t: 0, dur: GOL.ult.dur, rec: 0, n: 0, born: [] };
+              timers.gult = GOL.ult.dur; popIcon('gult', 'player');
+              for (let i = 0; i < 4; i++) after(i * 0.08, () => ring(player.x, player.z, GOL_COLORS[i], 2.5 + i * 1.6, 0.6, 8));
+              burst(player.x, 1, player.z, '#ffd84d', 40, 9);
+              shake = Math.max(shake, 1); flash = Math.max(flash, 0.5); sfx.reawake();
+            });
+            after(1.55, () => {                     // Golla sai de campo e não dá para trocar de volta
+              const me = save.team.indexOf('gol');
+              for (let k = 1; k < save.team.length; k++) { const s = (me + k) % save.team.length; if (save.team[s] !== 'gol') { swap(s); break; } }
+            });
+          }
         ]
       };
 
@@ -1466,6 +1647,7 @@
           } else if (st.cd[id][slot] > 0) return;
         }
         if (slot === 2 && !isChainUltReady(id)) return;
+        if (slot === 2 && id === 'gol' && st.gol) return;
         if (time < st.lock && !(isChain(id) && slot === 2)) {
           st.queued = { slot, id, until: time + 0.45 };
           return;
@@ -1492,6 +1674,7 @@
       function swap(slot) {
         const id = save.team[slot];
         if (!id || id === st.active || cine || time < st.ultUntil) return;
+        if (id === 'gol' && st.gol) { const w = golSpot(); callout('GOLLA ESTÁ EMPILHANDO!', w.x, 2.4, w.z, '#ffe9a6'); return; }
 
         const prevId = st.active;
         const qs = canQuickswap();
@@ -1589,10 +1772,17 @@
         age(ghosts, dt);  ghosts  = ghosts.filter(o => o.t < 0.25);
         age(beams, dt);   beams   = beams.filter(o => o.t < o.dur);
         age(callouts, dt); callouts = callouts.filter(o => o.t < o.dur);
+        age(gifts, dt);   gifts   = gifts.filter(o => o.t < o.dur);
+        for (const o of orns) {
+          o.t += dt; o.vy -= 9 * dt; o.y += o.vy * dt;
+          if (o.y <= 0.12) { o.dead = true; burst(o.x, 0.2, o.z, o.color, 3, 2.5); }
+        }
+        orns = orns.filter(o => !o.dead && o.t < 4);
       }
 
       function update(dt, input) {
         updateAmbient(dt);
+        updateSnow(dt);
         age(nums, dt); nums = nums.filter(n => n.t < n.life);
         shake = Math.max(0, shake - dt * 3.5);
         flash = Math.max(0, flash - dt * 3);
@@ -1645,16 +1835,19 @@
           if (id === 'chain' && timers.chain <= 0) st.chainStacks = 0;
         }
         if (st.sa) st.sa.t += dt;
+        if (st.ga) st.ga.t += dt;
         if (st.ka) st.ka.t += dt;
         if (st.reawOn && timers.reaw <= 0) { st.reawOn = false; st.silFin = true; }
         if (st.silFin && !cine) { st.silFin = false; if (!Run.done) { silverCine('fin'); return; } }
+        updateGolla(dt);
 
+        const rm = rechargeMul();      // Campo de Natal: recarga
         for (const id of save.team) {
           for (let s = 0; s < 2; s++) {
             const def = ROSTER[id].s[s];
             if (def.maxCharges) {
               if (st.charges[id][s] < def.maxCharges) {
-                st.cd[id][s] = Math.max(0, st.cd[id][s] - dt);
+                st.cd[id][s] = Math.max(0, st.cd[id][s] - dt * rm);
                 if (st.cd[id][s] <= 0) {
                   st.charges[id][s]++;
                   if (st.charges[id][s] < def.maxCharges) st.cd[id][s] = def.cd;
@@ -1663,10 +1856,10 @@
                 st.cd[id][s] = 0;
               }
             } else {
-              st.cd[id][s] = Math.max(0, st.cd[id][s] - dt);
+              st.cd[id][s] = Math.max(0, st.cd[id][s] - dt * rm);
             }
           }
-          if (!isChain(id)) st.energy[id] = Math.min(100, st.energy[id] + 5 * dt);
+          if (!isChain(id)) st.energy[id] = Math.min(100, st.energy[id] + 5 * dt * rm);
         }
 
         if (st.activeFieldAct && st.activeFieldAct.who === st.active) {
@@ -1679,8 +1872,8 @@
           if (!d.stacks) continue;
           d.left -= dt;
           d.tick -= dt;
-          if (d.tick <= 0) { d.tick += 1; dotTick(type, 1); }
-          if (d.left <= 0) { d.stacks = 0; d.left = 0; d.atk = 0; }
+          if (d.tick <= 0) { d.tick += 1; dotTick(type, 1); if (timers.girr > 0) after(0.15, () => dotTick(type, 1)); }
+          if (d.left <= 0) { d.stacks = 0; d.left = 0; d.atk = 0; d.gol = false; }
           else if (Math.random() < dt * 5) {
             const t = getPrimaryTarget();
             parts.push({
@@ -1698,6 +1891,7 @@
             const t = getPrimaryTarget();
             burst(t.x, 0.9, t.z, '#ff9a3d', 4, 3);
             kitBoom(st.bombs, KIT.tick, { target: t, soft: true, silentHit: true, row: 2 });
+            if (timers.girr > 0) after(0.15, () => kitBoom(st.bombs, KIT.tick, { target: t, soft: true, silentHit: true, row: 2 }));
           }
         } else st.bombTick = KIT.tickEvery;
 
@@ -2008,6 +2202,99 @@
         parts3d.sort((a, b) => a.d - b.d).forEach(p => p.fn());
       }
 
+      // golla · modelo (cubo padrão + capa e gorro de Papai Noel) e cenário de Natal
+      function drawGolla(c, P, x, y, z, size, yaw, o, alpha) {
+        const t = performance.now() / 1000, pose = o.pose, pr = pose ? pose.p : 0;
+        let lift = 0, sq = o.squash || 0, spin = 0;
+        if (pose && pose.k === 'snap') { if (pr < 0.3) sq += 0.9 * pr / 0.3; else lift = Math.sin((pr - 0.3) / 0.7 * Math.PI) * 0.42 * size; }
+        else if (pose && pose.k === 'raise') { lift = Math.sin(Math.PI * pr) * 0.8 * size; spin = pr * 12.566; }
+        else if (pose && pose.k === 'toss') { lift = Math.abs(Math.sin(pr * Math.PI)) * 0.22 * size; sq += 0.3 * (1 - pr); }
+        const yy = y + lift, ya = yaw + spin, sn = Math.sin(ya), cs = Math.cos(ya), wh = '#f7f7fb';
+        const sw = Math.sin(t * (o.moving ? 9 : 2.2)) * (o.moving ? 0.09 : 0.025);
+        drawBox(c, P, x - sn * size * 0.58, yy + size * 0.04, z - cs * size * 0.58, size * 1.06, size * 0.9, size * 0.08, ya + sw, '#a8142a', 0, alpha);      // capa
+        drawBox(c, P, x - sn * size * 0.6, yy + size * 0.02, z - cs * size * 0.6, size * 1.1, size * 0.1, size * 0.1, ya + sw, wh, 0, alpha);                // barra de pele da capa
+        drawCube(c, P, x, yy, z, size, ya, ROSTER.gol.color, 0, alpha, sq, { type: 'visor', color: ROSTER.gol.eye });
+        drawBox(c, P, x, yy + size * 0.8, z, size * 1.1, size * 0.16, size * 1.1, ya, wh, 0, alpha);                                                         // gola de pele
+        drawCube(c, P, x + sn * size * 0.58, yy + size * 0.7, z + cs * size * 0.58, size * 0.13, ya, '#ffd84d', 0.15, alpha);                                // broche dourado
+        drawBox(c, P, x, yy + size * 0.98, z, size * 0.92, size * 0.17, size * 0.92, ya, wh, 0, alpha);                                                      // gorro: barra de pele
+        drawBox(c, P, x, yy + size * 1.12, z, size * 0.76, size * 0.26, size * 0.76, ya, '#c81d31', 0, alpha);
+        drawEar(c, P, x - sn * size * 0.04, yy + size * 1.36, z - cs * size * 0.04, size * 0.38, size * 0.34, ya, '#c81d31', alpha);
+        drawCube(c, P, x - sn * size * 0.14, yy + size * 1.7, z - cs * size * 0.14, size * 0.2, ya, wh, 0, alpha);                                           // pompom
+      }
+
+      function drawGift(c, P, x, y, z, size, h, yaw, col, rib, alpha) {
+        drawBox(c, P, x, y, z, size, h, size, yaw, col, 0, alpha);
+        drawBox(c, P, x, y, z, size * 1.03, h * 1.03, size * 0.16, yaw, rib, 0, alpha);
+        drawBox(c, P, x, y, z, size * 0.16, h * 1.04, size * 1.03, yaw, rib, 0, alpha);
+        drawCube(c, P, x, y + h, z, size * 0.17, yaw, rib, 0.1, alpha);
+      }
+
+      const TREES = [[-7.6, -6.3, 1.2], [7.6, -6.5, 1.0], [-7.9, -2.6, 0.9], [7.9, -1.6, 1.15], [-7.7, 2.4, 1.0], [7.8, 3.8, 0.9], [-3.4, -7.0, 0.85], [3.0, -7.1, 0.95], [-5.4, 6.8, 0.9], [5.2, 6.9, 1.05]];
+      const ELVES = [[-5.6, -6.8], [-2.8, -7.1], [0, -7.2], [2.8, -7.1], [5.6, -6.8], [-7.6, -3.2], [7.6, -2.8], [-7.8, 0.6], [7.8, 1.0], [-7.6, 4.2], [7.6, 4.4], [-5.2, 7.0], [0.4, 7.2], [5.2, 7.0]];
+
+      function drawTree(c, P, x, z, s) {
+        const t = performance.now() / 1000, k = 0.8 * s;
+        drawBox(c, P, x, 0, z, 0.3 * k, 0.5 * k, 0.3 * k, 0, '#6b4226', 0, 1);
+        drawEar(c, P, x, 0.4 * k, z, 0.98 * k, 1.35 * k, 0, '#1b7442', 1);
+        drawEar(c, P, x, 1.15 * k, z, 0.8 * k, 1.25 * k, 0, '#238a4b', 1);
+        drawEar(c, P, x, 1.85 * k, z, 0.6 * k, 1.1 * k, 0, '#2ca358', 1);
+        drawCube(c, P, x, 2.85 * k, z, 0.22 * k, t * 1.5, '#ffd84d', 0.35, 1);
+        for (let i = 0; i < 9; i++) {
+          const h = 0.55 + i * 0.28, r = Math.max(0.05, (1.0 - h / 3.0) * 0.85) * k * 1.05, a = i * 2.4 + h;
+          const q = P(x + Math.cos(a) * r * 0.9, h * k, z + Math.sin(a) * r * 0.9);
+          c.globalAlpha = 0.5 + 0.5 * Math.sin(t * 4 + i * 1.7);
+          c.fillStyle = GOL_COLORS[i % 5];
+          c.beginPath(); c.arc(q[0], q[1], 2.4, 0, 6.283); c.fill();
+        }
+        c.globalAlpha = 1;
+      }
+
+      function drawElf(c, P, x, z, size, yaw, i, k) {
+        const t = performance.now() / 1000, s = size * (0.3 + 0.7 * k), hop = Math.abs(Math.sin(t * 5 + i * 1.3)) * 0.3 * s;
+        const body = i % 2 ? '#2fa84f' : '#d62839', hat = i % 2 ? '#d62839' : '#2fa84f';
+        drawCube(c, P, x, hop, z, s, yaw, body, 0, 1, 0, { type: 'visor', color: '#ffffff' });
+        drawBox(c, P, x, hop + s * 0.2, z, s * 1.05, s * 0.12, s * 1.05, yaw, '#ffd84d', 0, 1);
+        drawEar(c, P, x, hop + s * 0.98, z, s * 0.56, s * 0.95, yaw, hat, 1);
+        drawCube(c, P, x, hop + s * 1.9, z, s * 0.17, yaw, '#ffffff', 0, 1);
+      }
+
+      function drawPortal(tg) {
+        const q = proj(tg.x, 4.3, tg.z), R = 1.55 * view.s;
+        const k = clamp(Math.min((time - st.golPortalAt) * 3, timers.gvuln * 1.5), 0, 1);
+        if (k <= 0.01) return;
+        ctx.save();
+        ctx.translate(q[0], q[1]);
+        ctx.scale(1, SP);
+        ctx.globalAlpha = k;
+        const g = ctx.createRadialGradient(0, 0, R * 0.08, 0, 0, R);
+        g.addColorStop(0, 'rgba(255,255,255,0.7)');
+        g.addColorStop(0.45, 'rgba(53,201,138,0.38)');
+        g.addColorStop(0.8, 'rgba(230,57,70,0.3)');
+        g.addColorStop(1, 'rgba(230,57,70,0)');
+        ctx.fillStyle = g;
+        ctx.beginPath(); ctx.arc(0, 0, R, 0, 6.283); ctx.fill();
+        for (let i = 0; i < 3; i++) {
+          ctx.save();
+          ctx.rotate(time * (i % 2 ? -1 : 1) * (1.2 + i * 0.5));
+          ctx.setLineDash([R * 0.28, R * 0.16]);
+          ctx.lineWidth = 3.2 - i * 0.6;
+          ctx.strokeStyle = ['#e63946', '#35c98a', '#ffe9a6'][i];
+          ctx.beginPath(); ctx.arc(0, 0, R * (0.52 + i * 0.22), 0, 6.283); ctx.stroke();
+          ctx.restore();
+        }
+        ctx.restore();
+      }
+
+      function drawSnow() {
+        const n = snowCount();
+        if (!n) return;
+        ctx.fillStyle = 'rgba(255,255,255,0.88)';
+        for (let i = 0; i < n; i++) {
+          const f = snow[i], q = proj(f.x + Math.sin(time * 0.7 + f.ph) * 0.25, f.y, f.z);
+          ctx.fillRect(q[0], q[1], f.s, f.s);
+        }
+      }
+
       function drawFighter(c, P, id, x, y, z, size, yaw, opt) {
         const o = opt || {}, char = ROSTER[id], color = char.color, alpha = o.alpha === undefined ? 1 : o.alpha;
         const breathe = o.idle ? Math.sin(performance.now() / 360) * 0.035 * size : 0;
@@ -2016,6 +2303,7 @@
         if (char.zah) { drawZahir(c, P, x, py, z, size, yaw, o); return; }
         if (char.kai) { drawKairo(c, P, x, py, z, size, yaw, o); return; }
         if (char.sil) { drawSilver(c, P, x, py, z, size, yaw, o, alpha); return; }
+        if (char.gol) { drawGolla(c, P, x, py, z, size, yaw, o, alpha); return; }
 
         const visor = { type: 'visor', color: char.eye || '#ffffff' };
         const body = () => drawCube(c, P, x, py, z, size, yaw, color, 0, alpha, o.squash, visor);
@@ -3577,6 +3865,18 @@
         edge();
         ctx.fillStyle = '#151b2a';
         ctx.fill();
+        if (xmasOn() || timers.gfield > 0) {                       // neve no chão
+          edge();
+          ctx.fillStyle = timers.gfield > 0 ? 'rgba(214, 238, 255, 0.2)' : 'rgba(214, 230, 255, 0.13)';
+          ctx.fill();
+          ctx.fillStyle = 'rgba(240, 247, 255, 0.2)';
+          for (let i = 0; i < 20; i++) {
+            const p = proj(((i * 7.13) % 16) - 8, 0, ((i * 5.71) % 14) - 7), r = 0.45 + (i % 5) * 0.22;
+            ctx.beginPath();
+            ctx.ellipse(p[0], p[1], r * view.s, r * view.s * SP, 0, 0, 6.283);
+            ctx.fill();
+          }
+        }
 
         ctx.lineWidth = 1;
         ctx.strokeStyle = '#242d46';
@@ -3615,6 +3915,19 @@
         ctx.strokeStyle = '#3f4d73';
         ctx.lineWidth = 1.8;
         ctx.stroke();
+
+        if (timers.gfield > 0) {                                    // borda do Campo de Natal
+          const k = clamp(Math.min((time - st.golFieldAt) * 3, timers.gfield * 1.2), 0, 1);
+          ctx.save();
+          ctx.globalAlpha = k;
+          ctx.lineWidth = 6;
+          ctx.setLineDash([18, 18]);
+          ctx.lineDashOffset = -time * 40;
+          ctx.strokeStyle = '#e63946'; edge(); ctx.stroke();
+          ctx.lineDashOffset = -time * 40 - 18;
+          ctx.strokeStyle = '#ffffff'; edge(); ctx.stroke();
+          ctx.restore();
+        }
       }
 
       function drawAmbientAndVignette() {
@@ -4087,7 +4400,7 @@
             swing: player.swing,
             spinAng: st.activeFieldAct && st.activeFieldAct.who === st.active ? st.activeFieldAct.spinAng : 0,
             aiming: st.active === 'zah' && !!st.activeFieldAct,
-            pose: st.active === 'sil' ? silPose() : st.active === 'kit' ? kitPoseNow() : null,
+            pose: st.active === 'sil' ? silPose() : st.active === 'kit' ? kitPoseNow() : st.active === 'gol' ? golPoseNow() : null,
             bombs: st.active === 'kit' ? kitOrbits() : undefined
           })
         });
@@ -4134,6 +4447,34 @@
               bodies.push({ z, f: () => drawCube(ctx, proj, x, 0.15 + Math.sin(time * 4 + i) * 0.1, z, 0.28, a * 2, i % 2 ? '#ff7ac3' : '#ffc4e4') });
             }
           }
+        }
+        if (!close && !sc) {
+          if (xmasOn()) TREES.slice(0, gfx.q === 'baixa' ? 6 : TREES.length).forEach(([tx, tz, ts]) => bodies.push({ z: tz, x: tx, f: () => drawTree(ctx, proj, tx, tz, ts) }));
+          if (timers.gfield > 0) {
+            const age0 = time - st.golFieldAt;
+            ELVES.slice(0, gfx.q === 'baixa' ? 8 : ELVES.length).forEach(([ex, ez], i) => {
+              const k = clamp(Math.min(age0 * 2.2 - i * 0.05, timers.gfield * 1.5), 0, 1);
+              if (k <= 0.02) return;
+              bodies.push({ z: ez, x: ex, f: () => drawElf(ctx, proj, ex, ez, 0.72, Math.atan2(-ex, -ez), i, k) });
+            });
+          }
+          for (const o of orns) bodies.push({ z: o.z, x: o.x, f: () => { drawCube(ctx, proj, o.x, o.y, o.z, o.s, o.t * 3, o.color, 0.2, 1); drawCube(ctx, proj, o.x, o.y + o.s, o.z, o.s * 0.3, 0, '#ffd84d', 0.1, 1); } });
+          for (const gf of gifts) {
+            const p = gf.t / gf.dur, gx = lerp(gf.x0, gf.x1, p), gz = lerp(gf.z0, gf.z1, p), gy = lerp(gf.y0, 0.9, p) + Math.sin(Math.PI * p) * 3.2;
+            bodies.push({ z: gz, x: gx, f: () => drawGift(ctx, proj, gx, gy, gz, gf.s, gf.s * 0.5, gf.yaw + p * 6, gf.color, gf.rib, 1) });
+          }
+          if (st.gol) {
+            const g = st.gol, w = golTower(), gs = golSpot();
+            bodies.push({ z: w.z, x: w.x, f: () => {
+              shadow(w.x, w.z, 0.6, 0.35);
+              for (let i = 0; i < g.n; i++) {
+                const age = g.t - g.born[i], drop = age < 0.3 ? Math.pow(1 - age / 0.3, 2) * 1.6 : 0;
+                drawGift(ctx, proj, w.x + Math.sin(i * 12.9) * 0.07, GIFT_Y[i] + drop, w.z + Math.cos(i * 7.7) * 0.07, giftSize(i), giftSize(i) * 0.5, i * 0.9, GOL_COLORS[i % 5], giftRib(i), 1);
+              }
+            } });
+            bodies.push({ z: gs.z, x: gs.x, f: () => drawFighter(ctx, proj, 'gol', gs.x, 0, gs.z, 0.85, Math.atan2(w.x - gs.x, w.z - gs.z), { pose: { k: 'toss', p: (time % 0.6) / 0.6 } }) });
+          }
+          if (timers.gvuln > 0) drawPortal(tgt);
         }
         if (sk) silverCineBodies(bodies);
         if (kk) kitCineBodies(bodies);
@@ -4191,7 +4532,7 @@
           ctx.globalAlpha = 1;
         }
 
-        if (!zoom) drawAmbientAndVignette();
+        if (!zoom) { drawSnow(); drawAmbientAndVignette(); }
         drawCracks();
 
         const pf = proj(player.x, 0, player.z), df = proj(tgt.x, 0, tgt.z);
@@ -4199,6 +4540,11 @@
           label(ROSTER[st.active].name, pf[0], pf[1] + 0.72 * S * SP + 14, 11, color);
           label(tgt.name, df[0], df[1] + 1.15 * S * SP + 14, 11, '#c3cbdd');
           pops.forEach(drawPop);
+          if (st.gol) {
+            const w = golTower(), q = proj(w.x, 0, w.z);
+            label('REGISTRADO · ' + Math.ceil(st.gol.dur - st.gol.t) + 's', q[0], q[1] + 18, 12, '#ffe9a6');
+            label(short(st.gol.rec), q[0], q[1] + 40, 20, '#ffd84d', true);
+          }
           for (const co of callouts) {
             const q = proj(co.x, co.y, co.z);
             const p = co.t / co.dur;
@@ -4376,6 +4722,8 @@
       const applyNumFont = () => root.classList.toggle('plainnum', save.opts.numFont === 'simple');
       function renderOptions() {
         applyNumFont();
+        $('optNatal').textContent = 'Cenário de Natal: ' + (save.opts.xmas === false ? 'desligado' : 'ligado') + (save.owned.includes('gol') ? '' : ' (precisa da Golla)');
+        $('optNatal').classList.toggle('on', save.opts.xmas !== false);
         document.querySelectorAll('[data-numfont]').forEach(b => b.classList.toggle('on', b.dataset.numfont === save.opts.numFont));
         const cv2 = $('optPrev'), c2 = cv2.getContext('2d');
         c2.setTransform(1, 0, 0, 1, 0, 0); c2.clearRect(0, 0, cv2.width, cv2.height);
@@ -4383,6 +4731,7 @@
         numLabel('98.765', 70, 88, 20, 'norm', c2, null);
         numLabel('4,2 bi', 250, 88, 20, 'chain', c2, null);
       }
+      $('optNatal').addEventListener('click', () => { sfx.ui(); save.opts.xmas = save.opts.xmas === false; persist(); renderOptions(); });
       document.querySelectorAll('[data-numfont]').forEach(b => b.addEventListener('click', () => {
         sfx.ui(); save.opts.numFont = b.dataset.numfont; persist(); renderOptions();
       }));
@@ -4459,6 +4808,19 @@
             + '<line x1="2.5" y1="19" x2="8" y2="24" stroke="#e0ae4a" stroke-width="2.4" stroke-linecap="round"/>'
             + '</svg>';
         }
+        if (ROSTER[id].gol) {
+          return '<svg class="cube" viewBox="-6 -6 38 38" aria-hidden="true">'
+            + '<polygon points="2,10 -3,25 13,31 13,17" fill="#a8142a"/><polygon points="24,10 29,25 13,31 13,17" fill="#7d0f1f"/>'
+            + '<polygon points="13,2 24,8 13,14 2,8" fill="' + c + '"/>'
+            + '<polygon points="2,8 13,14 13,26 2,20" fill="' + c + '" opacity=".85"/>'
+            + '<polygon points="24,8 13,14 13,26 24,20" fill="' + c + '" opacity=".58"/>'
+            + '<polygon points="1.5,8 13,14.4 24.5,8 24.5,11.6 13,18 1.5,11.6" fill="#f7f7fb"/>'
+            + '<circle cx="13" cy="17.3" r="1.4" fill="#ffd84d"/>'
+            + '<polygon points="3,4.6 13,9.8 23,4.6 23,1.6 13,6.8 3,1.6" fill="#f7f7fb"/>'
+            + '<polygon points="5,2.4 13,6.6 21,2.4 17,-3 9,-5.6" fill="#c81d31"/>'
+            + '<circle cx="8.6" cy="-5.8" r="2.5" fill="#f7f7fb"/>'
+            + '</svg>';
+        }
         if (ROSTER[id].kit) {
           return '<svg class="cube" viewBox="-6 -6 38 38" aria-hidden="true">'
             + '<polygon points="2,6 -4,9 -5,18 -1,15.5 2,11" fill="#2fd6b5"/><polygon points="24,6 30,9 31,18 27,15.5 24,11" fill="#2fd6b5"/>'
@@ -4498,7 +4860,7 @@
           b.className = 'member';
           b.style.setProperty('--c', c.color);
           b.setAttribute('aria-label', 'Trocar para ' + c.name);
-          const hasBadge = id === 'nox' || id === 'sil' || id === 'kit' || isChain(id);
+          const hasBadge = id === 'nox' || id === 'sil' || id === 'kit' || id === 'gol' || isChain(id);
           b.innerHTML = fighterIcon(id) + '<span>' + c.short + '</span><span class="bar"><i></i></span>'
             + '<span class="qs-tag">QS!</span>'
             + '<span class="field-tag">EM CAMPO</span>'
@@ -4541,6 +4903,13 @@
           r1.innerHTML = '<span>Debuff</span><i></i><i></i><i></i><i></i><i></i>';
           r2.innerHTML = '<span>Reawake</span><i></i><i></i><i></i><i></i><i></i><i></i>';
           txt($('g-foot-lbl'), 'Crít · dano');
+        } else if (id === 'gol') {
+          g.hidden = false;
+          r1.className = 'gr gl1';
+          r2.className = 'gr gl2';
+          r1.innerHTML = '<span>Debuff</span><i></i><i></i><i></i><i></i>';
+          r2.innerHTML = '<span>Campo</span><i></i><i></i><i></i><i></i><i></i><i></i>';
+          txt($('g-foot-lbl'), 'Campo de Natal');
         } else {
           g.hidden = true;
         }
@@ -4690,6 +5059,13 @@
           $('g-row2').querySelectorAll('i').forEach((e, i) => e.classList.toggle('on', i < lit));
           txt($('next'), Math.round(ss.rate * 100) + '% · ×' + dec(ss.cm, 1));
           txt($('g-sub'), (ss.enh ? 'APRIMORADA +' + Math.round(ss.bonus * 100) + '%' : 'Precisa de ' + SIL.minDebuffs + ' debuffs (' + ss.n + ')') + ' · Superação ×' + short(supMult('sil')));
+        } else if (id === 'gol') {
+          const lit = ['gvuln', 'gdef', 'gexp', 'girr'].filter(k => timers[k] > 0).length, fl = Math.ceil(clamp(timers.gfield / EFFECTS.gfield.dur, 0, 1) * 6);
+          $('gauge').classList.remove('ob-ready');
+          $('g-row1').querySelectorAll('i').forEach((e, i) => e.classList.toggle('on', i < lit));
+          $('g-row2').querySelectorAll('i').forEach((e, i) => e.classList.toggle('on', i < fl));
+          txt($('next'), timers.gfield > 0 ? 'Recarga ×' + dec(rechargeMul(), 1) : 'Sem campo');
+          txt($('g-sub'), timers.gamp > 0 ? 'Buffs +' + Math.round(GOL.amp * 100) + '% · ' + Math.ceil(timers.gamp) + 's' : (timers.gfield > 0 && save.team.some(isChain) ? 'Chains forçados' : ''));
         }
 
         const qsOpen = canQuickswap();
@@ -4715,6 +5091,9 @@
             const n = debuffCount(), enh = n >= SIL.minDebuffs;
             m.classList.toggle('special', enh && st.active !== 'sil');
             txt(m.querySelector('.badge'), enh ? 'APR!' : n + '/' + SIL.minDebuffs);
+          } else if (who === 'gol') {
+            m.classList.toggle('locked', !!st.gol);
+            txt(m.querySelector('.badge'), st.gol ? Math.ceil(st.gol.dur - st.gol.t) + 's' : timers.gfield > 0 ? Math.ceil(timers.gfield) + 's' : '');
           } else if (isChain(who)) {
             const ready = isChainUltReady(who), p = st.chainProg[who];
             m.classList.toggle('special', ready);
@@ -4752,7 +5131,9 @@
         $('hint').style.opacity = 1;
         setTimeout(() => { if (Run.on) txt($('hint'), roomAt(Run.room).name + ': fraco a ' + roomAt(Run.room).tag.toLowerCase() + '. Use o time ideal e mate o boss.'); }, 0);
         txt($('hint'),
-          inTeam('sil')
+          inTeam('gol')
+            ? 'Golla: S1 enfraquece o inimigo, S2 turbina o time (20s) e a ULT registra o dano da equipe e devolve 50% em presentes.'
+            : inTeam('sil')
             ? 'Silver: 2+ debuffs no inimigo liberam a passiva (+20% crít/dano por debuff) e as skills aprimoradas. Use Debuffer, Kitsu ou Nox.'
             : save.team.some(isChain)
             ? 'Time Chain: use S1/S2 e troque na hora (QS!). 2× S1 + 2× S2 libera Sinfonia (Lyra) e OVERBREAK (Zahir/Kairo)!'
@@ -4904,7 +5285,11 @@
         vel: { passive: 'Suporte feito para o Silver: a Maré do Tempo e a Aurora zeram recargas e enchem a energia dele; a Aurora ainda prolonga o Reawake em 8s.', basic: '×1 / ×1,25 / ×1,75',
           s: ['Brasa Guia: ATK ×8 por ' + fx$('guia') + ' + golpe ×3.', 'Maré do Tempo: −4s de recarga das skills de todos, +30 de energia a todos; zera as recargas do Silver e deixa a energia dele em 100. Golpe ×2.', 'Aurora Total: dano final ×5 e crítico 100% por ' + fx$('aurora') + ' + golpe ×6. Silver: energia 100, recargas zeradas, Reawake +8s.'] },
         mir: { passive: 'Debuffer em massa: seus debuffs contam para a passiva do Silver (2+ liberam as skills aprimoradas).', basic: '×1 / ×1,25 / ×1,75',
-          s: ['Fissura: inimigo recebe dano ×2 (' + fx$('fiss') + ') + Marca (×5, ' + fx$('mark') + ') + golpe ×3.', 'Eco Retardado: aplica Ruptura de Escudo (×1,9) e Colapso (×4); em 2s devolve 60% de todo o dano causado nesse tempo + golpe ×6.', 'Colapso Prisma: aplica Fissura, Maldição, Marca, Colapso, Ruptura e Frenesi (6 debuffs); 5 cortes de ×2 a ×6 e estouro ×(10 + 5 por debuff).'] }
+          s: ['Fissura: inimigo recebe dano ×2 (' + fx$('fiss') + ') + Marca (×5, ' + fx$('mark') + ') + golpe ×3.', 'Eco Retardado: aplica Ruptura de Escudo (×1,9) e Colapso (×4); em 2s devolve 60% de todo o dano causado nesse tempo + golpe ×6.', 'Colapso Prisma: aplica Fissura, Maldição, Marca, Colapso, Ruptura e Frenesi (6 debuffs); 5 cortes de ×2 a ×6 e estouro ×(10 + 5 por debuff).'] },
+        gol: { passive: 'Suporte All-Round: debuffa o inimigo e turbina qualquer nicho (DoT, Chain, crítico, taxa e dano). Seus debuffs contam para a passiva do Silver. Com a Golla na conta, o cenário de batalha ganha árvores de Natal e neve leve (dá para desligar em Opções).', basic: '×1 / ×1,25 / ×1,75 (enfeites arremessados)',
+          s: ['Estala os dedos e abre um portal sobre o inimigo que derruba enfeites por ' + fx$('gvuln') + ': Vulnerabilidade (dano recebido +' + Math.round(GOL.vuln * 100) + '%), DEF −' + Math.round(GOL.def * 100) + '% (dano ×' + dec(0.5 + 0.5 * GOL.def, 1) + '), Exposto (dano recebido +' + Math.round(GOL.expo * 100) + '%, ×' + (1 + GOL.expo) + ') e Irrevogável (DoTs aplicam 2 vezes). Aplica ' + GOL.dots + ' stacks de cada DoT por ' + GOL.dotLeft + 's + golpe ×' + GOL.m.s1 + '.',
+            'Campo de Natal (' + fx$('gfield') + '): duendes nas bordas do mapa e neve. Dano crítico +' + Math.round(GOL.field.cm * 100) + '%, taxa crítica +' + Math.round(GOL.field.cr * 100) + '%, dano de DoT +' + Math.round(GOL.field.dot * 100) + '%, recarga +' + Math.round(GOL.field.rec * 100) + '% e qualquer unidade causa Overbreak. Com Chain no time, força os Chains dos aliados a cada ' + dec(GOL.field.chainEvery, 1) + 's. Golpe ×' + GOL.m.s2 + '.',
+            'Registra todo o dano da equipe por ' + GOL.ult.dur + 's enquanto a Golla empilha presentes fora de campo (não dá para trocar para ela). Os efeitos das skills 1 e 2 ficam estendidos até a torre cair. Então os presentes caem e causam ' + Math.round(GOL.ult.share * 100) + '% do dano registrado; depois os buffs ficam +' + Math.round(GOL.amp * 100) + '% mais fortes por ' + GOL.ampDur + 's. Consome toda a energia.'] }
       };
 
       function openUnit(id) {
@@ -4981,7 +5366,7 @@
 
       // gacha
 
-      const BANNER_SIZE = { sil: 1.3, kit: 1.2, zah: 1.15, lyr: 0.92, kai: 1.02, iri: 1.05, nox: 1.05, vel: 1.15, mir: 1.15 };
+      const BANNER_SIZE = { sil: 1.3, kit: 1.2, zah: 1.15, lyr: 0.92, kai: 1.02, iri: 1.05, nox: 1.05, vel: 1.15, mir: 1.15, gol: 1.15 };
       const builtinList = () => Object.keys(BANNERS).map(id => ({
         id, title: BANNERS[id].title, tab: BANNERS[id].tab || BANNERS[id].title, desc: BANNERS[id].desc,
         pool: BANNERS[id].pool.filter(c => ROSTER[c]), featured: [], rate: FEATURED_RATE,
