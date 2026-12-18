@@ -2,19 +2,6 @@
   "versao": "1.1.0",
   "noticias": [
     {
-      "id": "m1797559874390",
-      "titulo": "Aviso de Correção de Bugs e Recompensa de Compensação",
-      "texto": "Concluímos recentemente a correção de alguns bugs identificados no jogo. Os ajustes já foram aplicados para garantir uma experiência mais estável e fluida para todos.\nPedimos sinceras desculpas por qualquer transtorno ou inconveniente causado por esses problemas. Agradecemos pela sua paciência, compreensão e por continuar nos apoiando com o seu feedback.\nComo forma de pedido de desculpas e para ajudar no seu progresso, enviamos a seguinte recompensa de compensação em anexo:\n2.000 Núcleos\n30 Tiros\nNão se esqueça de resgatar os itens antes que esta mensagem expire. Caso note qualquer outra instabilidade, entre em contato com o nosso suporte.\nBom jogo e boa sorte nos seus tiros!\nAtenciosamente,\nForveus\n(Este correio permanece válido por 30 dias)",
-      "recompensas": [
-        {
-          "tipo": "tiros",
-          "qtd": 30
-        },
-        {
-          "tipo": "nucleos",
-          "qtd": 2000
-    },
-    {
       "id": "v1-1-0",
       "tipo": "patch",
       "titulo": "Versão 1.1.0: Maré Argêntea",
@@ -122,6 +109,23 @@
     }
   ],
   "correio": [
+    {
+      "id": "compensacao-bugs",
+      "titulo": "Aviso de Correção de Bugs e Recompensa de Compensação",
+      "texto": "Concluímos recentemente a correção de alguns bugs identificados no jogo. Os ajustes já foram aplicados para garantir uma experiência mais estável e fluida para todos.\nPedimos sinceras desculpas por qualquer transtorno ou inconveniente causado por esses problemas. Agradecemos pela sua paciência, compreensão e por continuar nos apoiando com o seu feedback.\nComo forma de pedido de desculpas e para ajudar no seu progresso, enviamos a seguinte recompensa de compensação em anexo:\n2.000 Núcleos\n30 Tiros\nNão se esqueça de resgatar os itens antes que esta mensagem expire. Caso note qualquer outra instabilidade, entre em contato com o nosso suporte.\nBom jogo e boa sorte nos seus tiros!\nAtenciosamente,\nForveus\n(Este correio permanece válido por 30 dias)",
+      "recompensas": [
+        {
+          "tipo": "tiros",
+          "qtd": 30
+        },
+        {
+          "tipo": "nucleos",
+          "qtd": 2000
+        }
+      ],
+      "inicio": "2026-12-17",
+      "fim": "2027-01-16"
+    },
     {
       "id": "presente-lancamento",
       "titulo": "Presente de lançamento",
