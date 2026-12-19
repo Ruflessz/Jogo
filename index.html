@@ -5,22 +5,27 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>Maré Argêntea</title>
   <link rel="manifest" href="manifest.json">
-  <meta name="theme-color" content="#0d1018">
+  <meta name="theme-color" content="#b0000f">
   <link rel="icon" type="image/png" href="icon-192.png">
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Maré Argêntea">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Bungee&family=Barlow+Semi+Condensed:ital,wght@0,500;0,600;0,700;1,700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="estilo.css">
   <link rel="stylesheet" href="sistemas.css">
+  <link rel="stylesheet" href="menu-p5.css">
 </head>
 <body>
   <div id="game" data-screen="menu">
     <canvas id="cv" aria-label="Arena tática de Maré Argêntea"></canvas>
+    <div id="p5bg" aria-hidden="true">
+      <i class="b-base"></i>
+      <i class="b-star"><s></s></i>
+      <i class="b-slab"></i>
+      <i class="b-shard"></i>
+      <i class="b-dots"></i>
+    </div>
     <div class="stats hud">
       <div class="k">Dano por segundo</div>
       <div class="dps" id="dps">0</div>
@@ -64,30 +69,26 @@
     <section class="screen" id="menu" aria-label="Menu principal">
       <div class="menu-top"><button type="button" class="top-btn" data-full>Tela cheia</button>
         <button type="button" class="top-btn" data-sound aria-label="Alternar som">Som: ON</button></div>
-      <div class="title-wrap"><h1>Maré <span class="st">✦</span>Argêntea</h1><span class="ver-tag">Nicho Edition</span></div>
+      <div class="title-wrap"><h1 data-p5="title">Maré ✦ Argêntea</h1><span class="ver-tag">Nicho Edition</span></div>
       <div class="menu-chips">
         <button type="button" class="chip-btn" id="contaBtn" aria-label="Conta"><span class="ci">☺</span><b id="contaNome">Entrar</b></button>
         <button type="button" class="chip-btn" data-go="gacha" aria-label="Tiros"><span class="ci">✦</span><b id="tirosChip">0</b><small>tiros</small></button>
         <button type="button" class="chip-btn" data-go="correio" aria-label="Correio"><span class="ci">✉</span><b>Correio</b><em class="dot" id="correioDot" hidden></em></button>
       </div>
-      <div class="docks">
-        <nav class="dock dock-l" aria-label="Coleção">
-          <button type="button" class="newscard" id="annBtn"><canvas id="newsCv"></canvas><img id="newsImg" alt="" hidden><span class="nk">Noticiário</span><span id="annBadge" hidden></span><strong id="newsName">Novidades</strong><span class="ncta">Ver novidades</span></button>
-          <button type="button" class="mbtn " data-go="gacha"><b>Invocar</b><small>Banners ativos</small></button>
-          <button type="button" class="mbtn " data-go="build"><b>Builds</b><small>Peças e núcleos</small></button>
-          <button type="button" class="mbtn " data-go="team"><b>Unidades</b><small>Monte o time</small></button>
-        </nav>
-        <nav class="dock dock-r" aria-label="Jogar">
-          <button type="button" class="mbtn main" data-go="modes"><b>Modos principais</b><small>Enfrente os bosses</small></button>
-          <button type="button" class="mbtn " data-go="play"><b>Treino</b><small>Teste seu time</small></button>
-          <div class="mrow">
-            <button type="button" class="mbtn " data-go="missoes"><b>Missões</b><small>Login e metas</small><em class="dot" id="misDot" hidden></em></button>
-            <button type="button" class="mbtn " data-go="ranking"><b>Ranking</b><small>Tempos da semana</small></button>
-          </div>
-          <button type="button" class="mbtn " data-go="options"><b>Opções</b><small>Ajustes do jogo</small></button>
-          <button type="button" class="mlink" data-go="credits">Créditos</button>
-        </nav>
-      </div>
+      <button type="button" class="newscard" id="annBtn"><canvas id="newsCv"></canvas><img id="newsImg" alt="" hidden><span class="nk">Noticiário</span><span id="annBadge" hidden></span><strong id="newsName">Novidades</strong><span class="ncta">Ver novidades</span></button>
+      <nav class="p5list" aria-label="Menu">
+        <button type="button" class="p5i main" data-go="modes"><b data-p5>Modos principais</b><small>Enfrente os bosses</small></button>
+        <button type="button" class="p5i" data-go="play"><b data-p5>Treino</b><small>Teste seu time</small></button>
+        <button type="button" class="p5i" data-go="gacha"><b data-p5>Invocar</b><small>Banners ativos</small></button>
+        <button type="button" class="p5i" data-go="team"><b data-p5>Unidades</b><small>Monte o time</small></button>
+        <button type="button" class="p5i" data-go="build"><b data-p5>Builds</b><small>Peças e núcleos</small></button>
+        <div class="p5row">
+          <button type="button" class="p5i" data-go="missoes"><b data-p5>Missões</b><small>Login e metas</small><em class="dot" id="misDot" hidden></em></button>
+          <button type="button" class="p5i" data-go="ranking"><b data-p5>Ranking</b><small>Tempos da semana</small></button>
+        </div>
+        <button type="button" class="p5i" data-go="options"><b data-p5>Opções</b><small>Ajustes do jogo</small></button>
+        <button type="button" class="mlink" data-go="credits">Créditos</button>
+      </nav>
     </section>
 
     <section class="screen" id="news" aria-label="Noticiário">
@@ -161,6 +162,7 @@
       <div id="rkTabs" class="btabs"></div>
       <div id="rkList" class="slist"></div>
     </section>
+    <div id="p5wipe" aria-hidden="true"><i></i><i></i><i></i></div>
     <div id="toasts" aria-live="polite"></div>
     <div id="dlg" role="dialog" aria-modal="true" hidden><div class="ann-card"><h3 id="dlgT"></h3><p id="dlgP"></p><div id="dlgB" class="dlgb"></div></div></div>
 
@@ -257,7 +259,7 @@
         <button type="button" class="big primary" id="annOk">Entendi</button>
       </div>
     </div>
-    <div id="boot"><h1>Maré Argêntea</h1><div class="bootbar"><i id="bootBar"></i></div><p id="bootMsg" role="status"></p><button type="button" class="big primary" id="bootGo" hidden>Toque para jogar</button></div>
+    <div id="boot"><h1 data-p5="title">Maré ✦ Argêntea</h1><div class="bootbar"><i id="bootBar"></i></div><p id="bootMsg" role="status"></p><button type="button" class="big primary" id="bootGo" hidden>Toque para jogar</button></div>
     <div id="fpsBox" hidden></div>
     <div id="updToast" role="status" hidden><span>Nova versão disponível</span><button type="button" id="updBtn">Atualizar</button></div>
   </div>
@@ -269,5 +271,6 @@
   <script src="nuvem.js"></script>
   <script src="sistemas.js"></script>
   <script src="jogo.js"></script>
+  <script src="menu-p5.js"></script>
 </body>
 </html>

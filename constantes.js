@@ -1,5 +1,5 @@
 
-const VERSAO='1.2.1';
+const VERSAO='1.2.2';
 const DMG_CAP = 9999999999;
       const CARGA_MAX = 5, CARGA_BONUS = 0.6;
       const FLUXO_MAX = 6, FLUXO_BONUS = 0.5;

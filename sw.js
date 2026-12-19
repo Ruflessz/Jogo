@@ -1,7 +1,10 @@
 const CACHE = 'mare-argentea-app';
 const ARQUIVOS = ['./', 'index.html', 'manifest.json', 'estilo.css', 'bodoni.woff2',
-  'strings.js', 'constantes.js', 'personagens.js', 'graficos.js', 'nuvem.js', 'sistemas.js', 'sistemas.css', 'jogo.js',
-  'icon-192.png', 'icon-512.png'];
+  'strings.js', 'constantes.js', 'personagens.js', 'graficos.js', 'nuvem.js', 'sistemas.js', 'sistemas.css', 'menu-p5.css', 'menu-p5.js', 'p5-estrelas.svg', 'jogo.js',
+  'icon-192.png', 'icon-512.png',
+  'anton-latin-400-normal.woff2', 'anton-latin-ext-400-normal.woff2', 'bungee-latin-400-normal.woff2',
+  'playfair-display-latin-900-normal.woff2', 'playfair-display-latin-900-italic.woff2', 'special-elite-latin-400-normal.woff2',
+  'barlow-semi-condensed-latin-600-normal.woff2', 'barlow-semi-condensed-latin-700-normal.woff2', 'barlow-semi-condensed-latin-700-italic.woff2'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(ARQUIVOS.map(u => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting()));
