@@ -344,7 +344,7 @@
       let queue = [], nums = [], parts = [], slashes = [], rings = [], orbs = [], pops = [], ghosts = [];
       let beams = [], fieldActors = [], callouts = [];
       let gifts = [], orns = [];
-      let banner = null, cine = null;
+      let banner = null, cine = null, cut = null;
       let hits = [], total = 0, best = 0, firstHit = null;
 
       const ambient = Array.from({ length: 24 }, () => ({
@@ -1143,6 +1143,19 @@
         });
       };
 
+
+      // cutscenes da ult da Golla (ult-golla.js): o jogo pausa enquanto o overlay toca; toque pula
+      function runCut(kind, done) {
+        if (!window.UltGolla || cut) { done(); return; }
+        const ov = document.createElement('canvas'); ov.className = 'ultcut'; root.appendChild(ov);
+        const snap = document.createElement('canvas'); snap.width = cv.width; snap.height = cv.height; snap.getContext('2d').drawImage(cv, 0, 0);
+        let ended = false; const born = performance.now();
+        const fin = () => { if (ended) return; ended = true; ov.remove(); cut = null; done(); };
+        const h = UltGolla[kind === 'open' ? 'play' : 'playClose'](ov, { snapshot: snap, onEnd: fin });
+        cut = { kill() { if (ended) return; ended = true; try { h.stop(); } catch (e) { } ov.remove(); cut = null; } };
+        ov.addEventListener('pointerdown', e => { e.preventDefault(); if (performance.now() - born > 1200) h.stop(); });
+      }
+
       // golla · suporte natalina
       const GOL_COLORS = ['#e63946', '#2fbf71', '#ffd84d', '#4f8dff', '#ff7ac3'];
       const GOL_FX = ['gvuln', 'gdef', 'gexp', 'girr', 'gfield'];      // efeitos de skill que a torre de presentes estende
@@ -1192,7 +1205,7 @@
           burst(w.x, GIFT_Y[g.n] + 0.3, w.z, GOL_COLORS[g.n % 5], 6, 3);
           sfx.drop(g.n);
         }
-        if (g.t >= g.dur) golFall();
+        if (g.t >= g.dur && !g.fin) { g.fin = 1; runCut('close', golFall); }   // peteleco gigante, depois a torre cai de verdade
       }
 
       // Campo de Natal: força os Chains dos aliados (um a cada poucos segundos)
@@ -1617,7 +1630,7 @@
               hit('gol', GOL.m.s2, buffSnapshot(), true, { silentHit: true });
             });
           },
-          () => {                                    // Torre de Presentes
+          () => runCut('open', () => {               // Torre de Presentes (abertura em cutscene)
             ultStart(1.5); dim = 1.5; faceTarget();
             golSet('raise', 1.3);
             ring(player.x, player.z, '#e63946', 3, 0.6, 7);
@@ -1633,7 +1646,7 @@
               const me = save.team.indexOf('gol');
               for (let k = 1; k < save.team.length; k++) { const s = (me + k) % save.team.length; if (save.team[s] !== 'gol') { swap(s); break; } }
             });
-          }
+          })
         ]
       };
 
@@ -6101,11 +6114,14 @@
         const dt = Math.min(0.05, Math.max(0, (now - last) / 1000));
         last = now;
         const t = now / 1000;
+        if (cut && screen !== 'play') cut.kill();
         if (screen === 'play') {
-          update(dt, readInput());
-          Build.energyTick();
-          draw();
-          updateHud();
+          if (!cut) {
+            update(dt, readInput());
+            Build.energyTick();
+            draw();
+            updateHud();
+          }
         } else if (screen === 'menu' || screen === 'credits') {
           drawMenuScene(t, dt);
           if (screen === 'menu') drawNewsCard(t);

@@ -1,6 +1,6 @@
 const CACHE = 'mare-argentea-app';
 const ARQUIVOS = ['./', 'index.html', 'manifest.json', 'estilo.css', 'bodoni.woff2',
-  'strings.js', 'constantes.js', 'personagens.js', 'graficos.js', 'nuvem.js', 'sistemas.js', 'sistemas.css', 'jogo.js',
+  'strings.js', 'constantes.js', 'personagens.js', 'graficos.js', 'nuvem.js', 'sistemas.js', 'sistemas.css', 'ult-golla.js', 'jogo.js',
   'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', e => {
