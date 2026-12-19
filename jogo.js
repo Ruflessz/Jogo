@@ -144,7 +144,7 @@
 
       // áudio: sons montados a partir dos arquivos de áudio do jogo (sons.js)
       const sfx = (() => {
-        const BANCOS = {'back': 2, 'bell': 6, 'bladeH': 2, 'bladeL': 3, 'cap': 2, 'crit': 2, 'drop': 6, 'gachaA': 1, 'gachaB': 1, 'gachaC': 1, 'hitH': 3, 'hitL': 3, 'link': 1, 'nav': 2, 'ok': 2, 'over': 1, 'quick': 1, 'reawake': 1, 'rifleH': 2, 'rifleL': 3, 'rumble': 2, 'scytheH': 2, 'scytheL': 3, 'shatter': 2, 'skill': 3, 'stab': 2, 'swap': 1, 'ui': 3, 'ult': 3, 'whoosh': 3};
+        const BANCOS = {'back': 2, 'bell': 6, 'bladeH': 2, 'bladeL': 3, 'cap': 2, 'crit': 2, 'drop': 6, 'gachaA': 1, 'gachaB': 1, 'gachaC': 1, 'hitH': 3, 'hitL': 3, 'link': 2, 'mkatkH': 2, 'mkatkL': 2, 'mkbufH': 2, 'mkbufL': 2, 'mkdebH': 2, 'mkdebL': 2, 'mkgolH': 2, 'mkgolL': 2, 'mkiriH': 2, 'mkiriL': 2, 'mkkaiH': 2, 'mkkaiL': 2, 'mkkitH': 2, 'mkkitL': 2, 'mklyrH': 2, 'mklyrL': 2, 'mkmirH': 2, 'mkmirL': 2, 'mknoxH': 2, 'mknoxL': 2, 'mksilH': 2, 'mksilL': 2, 'mkvelH': 2, 'mkvelL': 2, 'mkzahH': 2, 'mkzahL': 2, 'nav': 2, 'ok': 2, 'orb': 2, 'over': 1, 'quick': 1, 'reawake': 1, 'rifleH': 2, 'rifleL': 3, 'rumble': 2, 'scytheH': 2, 'scytheL': 3, 'shatter': 2, 'skill': 3, 'stab': 2, 'swap': 1, 'ui': 3, 'ult': 3, 'whoosh': 3};
         let ac = null, master = null, vivos = 0;
         const buf = {}, ultimo = {}, quando = {};
         function decodificar(c, dados) {
@@ -171,8 +171,8 @@
           if (!Ctx) return null;
           ac = new Ctx();
           const comp = ac.createDynamicsCompressor();
-          comp.threshold.value = -12; comp.knee.value = 10; comp.ratio.value = 4; comp.attack.value = 0.003; comp.release.value = 0.15;
-          master = ac.createGain(); master.gain.value = 1;
+          comp.threshold.value = -14; comp.knee.value = 8; comp.ratio.value = 8; comp.attack.value = 0.003; comp.release.value = 0.15;
+          master = ac.createGain(); master.gain.value = 0.72;
           master.connect(comp); comp.connect(ac.destination);
           carregar(ac);
           return ac;
@@ -227,24 +227,30 @@
           ok() { play('ok'); },
           nav() { play('nav'); },
           back() { play('back'); },
-          hit(heavy, crit) { play(heavy ? 'hitH' : 'hitL', { g: heavy ? 1 : 0.9 }); if (crit) play('crit', { d: 0.01, g: 0.85 }); },
-          rifle(heavy) { play(heavy ? 'rifleH' : 'rifleL'); },
+          hit(heavy, crit, who, suave) {
+            const k = 'mk' + who + (heavy ? 'H' : 'L');
+            const g = (suave ? 0.8 : 1) * (heavy ? 0.78 : 0.6);
+            if (who && BANCOS[k]) play(k, { g, j: 0.03 }); else play(heavy ? 'hitH' : 'hitL', { g: g * 0.9 });
+            if (crit) play('crit', { d: 0.01, g: 0.5 });
+          },
+          orb() { play('orb', { g: 0.8 }); },
+          rifle(heavy) { play(heavy ? 'rifleH' : 'rifleL', { g: heavy ? 0.9 : 0.85 }); },
           scythe(heavy) { play(heavy ? 'scytheH' : 'scytheL'); },
-          blade(heavy) { play(heavy ? 'bladeH' : 'bladeL'); },
+          blade(heavy, step) { play(heavy ? 'bladeH' : 'bladeL', step != null && !heavy ? { i: step + 1 } : {}); },
           link() { play('link'); },
           quickswap() { play('quick'); },
           swap() { play('swap'); },
           skill() { play('skill'); },
           overbreak() { play('over'); },
-          ultSlash() { play('ult'); },
-          stab() { play('stab'); },
+          ultSlash() { play('ult', { g: 0.9 }); },
+          stab() { play('stab', { g: 0.9 }); },
           whoosh() { play('whoosh', { g: 0.9 }); },
           reawake() { play('reawake'); },
-          rumble() { play('rumble'); },
+          rumble() { play('rumble', { g: 0.65 }); },
           shatter() { play('shatter'); },
           drop(i) { play('drop', { i: ((i % 6) + 6) % 6 + 1, j: 0.01 }); },
           bells(n) { const f = [1, 2, 3, 4, 3, 2]; for (let i = 0; i < (n || 6); i++) play('bell', { i: f[i % 6] + 1, d: i * 0.07 + 0.001, j: 0.003 }); },
-          cap() { play('cap'); },
+          cap() { play('cap', { g: 0.85 }); },
           gacha(stars) { play(stars === 5 ? 'gachaC' : stars === 4 ? 'gachaB' : 'gachaA'); }
         };
       })();
@@ -451,7 +457,7 @@
           tgt.shake = Math.max(tgt.shake, opt.big ? 1 : 0.4);
           tgt.flash = opt.big ? 1 : 0.6;
           burst(tgt.x, 1, tgt.z, opt.color, opt.big ? 24 : 5, opt.big ? 7 : 3.5);
-          if (!capped && !brokenCap && !opt.silentHit) sfx.hit(!!opt.big, crit);
+          if (!capped && !brokenCap) sfx.hit(!!opt.big, crit, opt.who, !!opt.silentHit);
         }
         if (brokenCap && soft) {
           shake = Math.max(shake, 0.45);
@@ -736,7 +742,7 @@
           player.swing = 0.24;
           silSet(['slashA', 'slashB', 'slashC'][step], step === 2 ? 0.34 : 0.23);
           after(0.07, () => {
-            sfx.blade(step === 2);
+            sfx.blade(step === 2, step);
             if (step === 0) slashArc('#e8eefc', 0);
             else if (step === 1) { slashArc('#ffffff', 1); slashLine('#ff5a47', 3.0, 5, 0.6); }
             else { slashArc('#ff5a47', 2); ring(tgt.x, tgt.z, '#e8eefc', 2.6, 0.35, 6); }
@@ -750,6 +756,7 @@
           faceTarget();
           player.bump = 1;
           after(0.06, () => {
+            sfx.orb();
             shootOrb(pick(GOL_COLORS), () => {
               burst(tgt.x, 1, tgt.z, '#ffffff', 5, 3.5);
               hit('gol', GOL.m.b[step], buffSnapshot(), false, { silentHit: true }, tgt);
