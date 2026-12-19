@@ -142,63 +142,73 @@
         const tot = $('bdTotal'); tot.textContent = BTYPES.map(x => x.n + ' +' + Math.round(Build.get(bldId, x.k) * 100) + '%').join(' · ');
       }
 
-      // áudio: samples recortados dos arquivos de som do jogo (pasta sons/)
+      // áudio: sons montados a partir dos arquivos de áudio do jogo (sons.js)
       const sfx = (() => {
-        const BANCOS = { tap: 4, ok: 3, note: 7, drop: 6, hitL: 5, hitH: 4, kick: 1, sub: 2, ring: 1, zap: 6, glitch: 5, swish: 4, voc: 10, swell: 4, crackle: 4, tick: 3 };
-        let ac = null, master = null, carregando = false, vivos = 0;
+        const BANCOS = {'back': 2, 'bell': 6, 'bladeH': 2, 'bladeL': 3, 'cap': 2, 'crit': 2, 'drop': 6, 'gachaA': 1, 'gachaB': 1, 'gachaC': 1, 'hitH': 3, 'hitL': 3, 'link': 1, 'nav': 2, 'ok': 2, 'over': 1, 'quick': 1, 'reawake': 1, 'rifleH': 2, 'rifleL': 3, 'rumble': 2, 'scytheH': 2, 'scytheL': 3, 'shatter': 2, 'skill': 3, 'stab': 2, 'swap': 1, 'ui': 3, 'ult': 3, 'whoosh': 3};
+        let ac = null, master = null, vivos = 0;
         const buf = {}, ultimo = {}, quando = {};
         function decodificar(c, dados) {
           return new Promise((ok, erro) => { const p = c.decodeAudioData(dados, ok, erro); if (p && p.catch) p.catch(erro); });
         }
         function carregar(c) {
-          if (carregando) return;
-          carregando = true;
           Object.keys(BANCOS).forEach(b => {
             for (let i = 1; i <= BANCOS[b]; i++) {
               const nome = b + i;
-              Promise.resolve().then(() => { const t = atob((window.SONS || {})[nome] || ''); const u = new Uint8Array(t.length); for (let k = 0; k < t.length; k++) u[k] = t.charCodeAt(k); return decodificar(c, u.buffer); }).then(x => { buf[nome] = x; }).catch(() => {});
+              const tentar = n => Promise.resolve().then(() => {
+                const t = atob((window.SONS || {})[nome] || '');
+                const u = new Uint8Array(t.length);
+                for (let k = 0; k < t.length; k++) u[k] = t.charCodeAt(k);
+                return decodificar(c, u.buffer);
+              }).then(x => { buf[nome] = x; }).catch(() => { if (n > 0) setTimeout(() => tentar(n - 1), 600); });
+              tentar(2);
             }
           });
         }
-        function ensure() {
-          if (save.muted) return null;
-          if (!ac) {
-            const Ctx = window.AudioContext || window.webkitAudioContext;
-            if (!Ctx) return null;
-            ac = new Ctx();
-            const comp = ac.createDynamicsCompressor();
-            comp.threshold.value = -14; comp.knee.value = 12; comp.ratio.value = 5; comp.attack.value = 0.004; comp.release.value = 0.16;
-            master = ac.createGain(); master.gain.value = 0.9;
-            master.connect(comp); comp.connect(ac.destination);
-            carregar(ac);
-          }
-          if (ac.state === 'suspended') ac.resume().catch(() => {});
+        // cria o áudio já na abertura (parado) para os sons estarem prontos no primeiro toque
+        function criar() {
+          if (ac) return ac;
+          const Ctx = window.AudioContext || window.webkitAudioContext;
+          if (!Ctx) return null;
+          ac = new Ctx();
+          const comp = ac.createDynamicsCompressor();
+          comp.threshold.value = -12; comp.knee.value = 10; comp.ratio.value = 4; comp.attack.value = 0.003; comp.release.value = 0.15;
+          master = ac.createGain(); master.gain.value = 1;
+          master.connect(comp); comp.connect(ac.destination);
+          carregar(ac);
           return ac;
         }
-        // toca um som do banco. o: g volume, r velocidade (altura), d atraso em s, i variação fixa, lo/hi faixa de variações, j sorteio de altura
-        function play(banco, o) {
+        function ensure() {
+          if (save.muted) return null;
+          const c = criar();
+          if (!c) return null;
+          if (c.state !== 'running') { c.resume().catch(() => {}); }
+          return c.state === 'running' ? c : null;
+        }
+        try { criar(); } catch (e) {}
+        ['pointerdown', 'touchend', 'click', 'keydown'].forEach(ev => addEventListener(ev, () => { if (ac && ac.state !== 'running') ac.resume().catch(() => {}); }, { passive: true }));
+        // toca um som. nome sem número = sorteia entre as variações. o: g volume, r altura, d atraso (s), i variação fixa, j sorteio de altura
+        function play(nome, o) {
           o = o || {};
           const c = ensure();
           if (!c) return;
-          const n = BANCOS[banco];
-          const lo = o.lo || 1, hi = Math.min(o.hi || n, n);
-          let i = o.i != null ? o.i : lo + Math.floor(Math.random() * (hi - lo + 1));
-          if (o.i == null && hi > lo && i === ultimo[banco]) i = i < hi ? i + 1 : lo;
-          ultimo[banco] = i;
-          const b = buf[banco + i];
+          const n = BANCOS[nome];
+          let i = o.i != null ? o.i : 1 + Math.floor(Math.random() * n);
+          if (o.i == null && n > 1 && i === ultimo[nome]) i = i % n + 1;
+          ultimo[nome] = i;
+          const b = buf[nome + i];
           if (!b) return;
           const agora = c.currentTime;
           if (!o.d) {
-            if (quando[banco] != null && agora - quando[banco] < (o.gap != null ? o.gap : 0.03)) return;
-            quando[banco] = agora;
+            if (quando[nome] != null && agora - quando[nome] < 0.025) return;
+            quando[nome] = agora;
           }
-          if (vivos > 28) return;
+          if (vivos > 30) return;
           const src = c.createBufferSource();
           src.buffer = b;
-          const j = o.j != null ? o.j : 0.05;
+          const j = o.j != null ? o.j : 0.03;
           src.playbackRate.value = (o.r || 1) * (1 + (Math.random() * 2 - 1) * j);
           const g = c.createGain();
-          g.gain.value = o.g != null ? o.g : 0.6;
+          g.gain.value = o.g != null ? o.g : 1;
           src.connect(g).connect(master);
           vivos++;
           src.onended = () => { vivos--; };
@@ -213,77 +223,29 @@
             return !save.muted;
           },
           unlock() { ensure(); },
-          // menus
-          ui() { play('tap', { g: 0.55, r: 1, j: 0.04, gap: 0.04 }); },
-          ok() { play('ok', { g: 0.5, r: 1, j: 0.03 }); },
-          nav() { play('ok', { g: 0.5, r: 1.12, j: 0.02 }); play('swish', { g: 0.16, r: 1.25, d: 0.02, j: 0.05 }); },
-          back() { play('tick', { g: 0.95, r: 0.9 }); play('tap', { g: 0.35, r: 0.8, d: 0.02 }); },
-          // golpes
-          hit(heavy, crit) {
-            if (heavy) { play('hitH', { g: 0.62, r: 1, j: 0.08, gap: 0.05 }); play('sub', { i: 2, g: 0.11, r: 1.1, d: 0.005 }); }
-            else play('hitL', { g: 0.5, r: 1, j: 0.1, gap: 0.04 });
-            if (crit) { play('ring', { g: 0.22, r: 1.6, d: 0.01, j: 0.03 }); play('zap', { lo: 1, hi: 3, g: 0.22, r: 1.2, d: 0.012 }); }
-          },
-          // fuzil (zap + percussão seca)
-          rifle(heavy) {
-            if (heavy) { play('zap', { lo: 1, hi: 3, g: 0.5, r: 0.78, j: 0.06 }); play('hitH', { g: 0.5, r: 1.05, d: 0.004 }); }
-            else { play('zap', { lo: 1, hi: 3, g: 0.4, r: 1.05, j: 0.08 }); play('hitL', { g: 0.22, r: 1.2, d: 0.003 }); }
-          },
-          // foice (ar e vocal granular)
-          scythe(heavy) {
-            play('swish', { lo: 1, hi: 2, g: heavy ? 0.5 : 0.36, r: heavy ? 0.85 : 1.15, j: 0.06 });
-            play('glitch', { lo: 1, hi: 3, g: heavy ? 0.3 : 0.2, r: heavy ? 0.9 : 1.2, d: 0.015 });
-            if (heavy) play('voc', { lo: 3, hi: 5, g: 0.16, r: 1.3, d: 0.02 });
-          },
-          // lâmina (metálico: zap agudo + anel)
-          blade(heavy) {
-            play('swish', { lo: 3, hi: 4, g: heavy ? 0.42 : 0.3, r: heavy ? 0.9 : 1.3, j: 0.06 });
-            play('zap', { lo: 4, hi: 6, g: heavy ? 0.42 : 0.3, r: heavy ? 0.9 : 1.25, d: 0.01 });
-            if (heavy) play('ring', { g: 0.2, r: 1.3, d: 0.02 });
-          },
-          // habilidades e trocas
-          link() {
-            play('note', { i: 3, g: 0.4, r: 1, j: 0.01 }); play('note', { i: 5, g: 0.38, r: 1, d: 0.06, j: 0.01 }); play('note', { i: 7, g: 0.36, r: 1, d: 0.12, j: 0.01 });
-            play('voc', { lo: 1, hi: 4, g: 0.26, r: 1.2, d: 0.03 });
-          },
-          quickswap() { play('note', { i: 5, g: 0.45, j: 0.01 }); play('note', { i: 7, g: 0.4, d: 0.045, j: 0.01 }); play('tick', { g: 0.3, d: 0.01 }); },
-          swap() { play('ok', { g: 0.42, r: 1.2, j: 0.02 }); play('tick', { g: 0.6, d: 0.01 }); },
-          skill() { play('glitch', { lo: 1, hi: 5, g: 0.4, r: 1.1 }); play('voc', { lo: 1, hi: 10, g: 0.2, r: 1.4, d: 0.015 }); play('ok', { g: 0.22, r: 1.3, d: 0.02 }); },
-          overbreak() {
-            play('sub', { i: 1, g: 0.5, r: 0.95 });
-            play('glitch', { lo: 1, hi: 5, g: 0.45, r: 0.9, d: 0.01 });
-            play('ring', { g: 0.4, r: 1.2, d: 0.03 });
-            play('voc', { lo: 5, hi: 10, g: 0.35, r: 0.8, d: 0.04 });
-            play('note', { i: 7, g: 0.4, d: 0.12 });
-          },
-          ultSlash() { play('zap', { g: 0.38, r: 1, j: 0.14, gap: 0.04 }); play('swish', { g: 0.14, r: 1.4, d: 0.01 }); },
-          stab() { play('kick', { g: 0.75, r: 1 }); play('zap', { lo: 4, hi: 6, g: 0.4, r: 0.8, d: 0.006 }); play('glitch', { lo: 1, hi: 5, g: 0.2, r: 0.85, d: 0.02 }); },
-          whoosh() { play('swish', { g: 0.3, r: 0.95, j: 0.12, gap: 0.06 }); },
-          reawake() {
-            play('swell', { lo: 1, hi: 4, g: 0.5, r: 1, j: 0.03 });
-            play('voc', { lo: 1, hi: 10, g: 0.4, r: 1, d: 0.12, j: 0.03 });
-            play('note', { i: 6, g: 0.3, d: 0.28 }); play('ring', { g: 0.28, r: 1.15, d: 0.3 });
-          },
-          rumble() { play('sub', { i: 1, g: 0.42, r: 1, j: 0.04, gap: 0.12 }); play('swell', { lo: 1, hi: 4, g: 0.22, r: 0.6, d: 0.02 }); },
-          shatter() { play('crackle', { lo: 1, hi: 4, g: 0.6, r: 1.1 }); play('glitch', { lo: 1, hi: 5, g: 0.38, r: 1.15, d: 0.005 }); play('tick', { g: 0.65, d: 0.03 }); },
-          drop(i) { play('drop', { i: 1 + (i % 6 + 6) % 6, g: 0.3, r: 1 + (Math.floor(i / 6) % 3) * 0.06, j: 0.02, gap: 0.025 }); },
-          bells(n) { const f = [3, 4, 5, 6, 5, 4]; for (let i = 0; i < (n || 6); i++) play('note', { i: f[i % 6], g: 0.34, r: 1, d: i * 0.07, j: 0.005 }); },
-          cap() {
-            play('kick', { g: 0.85, r: 0.95 });
-            play('sub', { i: 2, g: 0.38, r: 0.95, d: 0.005 });
-            play('ring', { g: 0.3, r: 1.1, d: 0.02 });
-            play('glitch', { lo: 1, hi: 5, g: 0.26, r: 0.9, d: 0.03 });
-          },
-          gacha(stars) {
-            if (stars === 5) {
-              play('note', { i: 3, g: 0.45, j: 0.005 }); play('note', { i: 5, g: 0.45, d: 0.09, j: 0.005 }); play('note', { i: 7, g: 0.48, d: 0.18, j: 0.005 });
-              play('ring', { g: 0.36, r: 1, d: 0.18 }); play('voc', { lo: 1, hi: 4, g: 0.28, d: 0.2 });
-            } else if (stars === 4) {
-              play('note', { i: 2, g: 0.42, j: 0.005 }); play('note', { i: 5, g: 0.4, d: 0.08, j: 0.005 });
-            } else {
-              play('ok', { g: 0.4, r: 0.9, j: 0.02 });
-            }
-          }
+          ui() { play('ui'); },
+          ok() { play('ok'); },
+          nav() { play('nav'); },
+          back() { play('back'); },
+          hit(heavy, crit) { play(heavy ? 'hitH' : 'hitL', { g: heavy ? 1 : 0.9 }); if (crit) play('crit', { d: 0.01, g: 0.85 }); },
+          rifle(heavy) { play(heavy ? 'rifleH' : 'rifleL'); },
+          scythe(heavy) { play(heavy ? 'scytheH' : 'scytheL'); },
+          blade(heavy) { play(heavy ? 'bladeH' : 'bladeL'); },
+          link() { play('link'); },
+          quickswap() { play('quick'); },
+          swap() { play('swap'); },
+          skill() { play('skill'); },
+          overbreak() { play('over'); },
+          ultSlash() { play('ult'); },
+          stab() { play('stab'); },
+          whoosh() { play('whoosh', { g: 0.9 }); },
+          reawake() { play('reawake'); },
+          rumble() { play('rumble'); },
+          shatter() { play('shatter'); },
+          drop(i) { play('drop', { i: ((i % 6) + 6) % 6 + 1, j: 0.01 }); },
+          bells(n) { const f = [1, 2, 3, 4, 3, 2]; for (let i = 0; i < (n || 6); i++) play('bell', { i: f[i % 6] + 1, d: i * 0.07 + 0.001, j: 0.003 }); },
+          cap() { play('cap'); },
+          gacha(stars) { play(stars === 5 ? 'gachaC' : stars === 4 ? 'gachaB' : 'gachaA'); }
         };
       })();
 
