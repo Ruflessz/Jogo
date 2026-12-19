@@ -2168,6 +2168,27 @@
         parts3d.sort((a, b) => a.d - b.d).forEach(p => p.fn());
       }
 
+      // golla · modelo 3D (golla.glb). Usa as mesmas poses do cubo (pulo, giro, agachada) e soma o "feeling" do corpo:
+      // inclinação, balanço, esticar/encolher. lift/spin/squash já vêm calculados por drawGolla.
+      function drawGolla3D(c, P, x, yy, z, size, ya, o, alpha, sq, pose, pr, t) {
+        const T = o.t !== undefined ? o.t : t, PI = Math.PI;
+        let lean = 0, roll = 0, sy = 1, sx = 1, hop = 0;
+        if (o.moving) { const ph = T * 9; hop = Math.abs(Math.sin(ph)) * 0.06 * size; roll = Math.sin(ph) * 0.09; lean = 0.13; }   // corrida: quica e balança como a capa
+        else { const ph = T * 2.2; roll = Math.sin(ph) * 0.025; sy = 1 + Math.sin(ph) * 0.012; }                                       // parada: respira e balança de leve
+        if (o.air) { lean += 0.1; sy *= 1.05; sx *= 0.97; }                                                                             // pulo/dash: estica
+        if (pose) {
+          if (pose.k === 'snap') {                                    // estalo: agacha para a frente, depois salta e endireita
+            if (pr < 0.3) lean += 0.22 * pr / 0.3;
+            else { const u = (pr - 0.3) / 0.7, a = Math.sin(u * PI); lean += 0.22 * (1 - u); sy *= 1 + a * 0.08; sx *= 1 - a * 0.04; roll += Math.sin(u * PI * 2) * 0.05; }
+          } else if (pose.k === 'raise') {                            // ergue o braço e gira: estica e olha para cima
+            const a = Math.sin(PI * pr); sy *= 1 + a * 0.1; sx *= 1 - a * 0.05; lean -= a * 0.12;
+          } else if (pose.k === 'toss') {                             // arremesso do presente: inclina para a frente
+            lean += Math.sin(pr * PI) * 0.2; roll += Math.sin(pr * PI * 2) * 0.05;
+          }
+        }
+        return Golla3D.desenhar(c, P, x, yy + hop, z, size, ya + (P === proj ? view.rot : 0), { sq, lean, roll, sy, sx }, alpha);
+      }
+
       // golla · modelo (cubo padrão + capa e gorro de Papai Noel) e cenário de Natal
       function drawGolla(c, P, x, y, z, size, yaw, o, alpha) {
         const t = performance.now() / 1000, pose = o.pose, pr = pose ? pose.p : 0;
@@ -2176,6 +2197,7 @@
         else if (pose && pose.k === 'raise') { lift = Math.sin(Math.PI * pr) * 0.8 * size; spin = pr * 12.566; }
         else if (pose && pose.k === 'toss') { lift = Math.abs(Math.sin(pr * Math.PI)) * 0.22 * size; sq += 0.3 * (1 - pr); }
         const yy = y + lift, ya = yaw + spin, sn = Math.sin(ya), cs = Math.cos(ya), wh = '#f7f7fb';
+        if (window.Golla3D && Golla3D.pronto() && !o.cube && drawGolla3D(c, P, x, yy, z, size, ya, o, alpha, sq, pose, pr, t)) return;   // modelo 3D (golla.glb); se falhar, cai no cubo abaixo
         const sw = Math.sin(t * (o.moving ? 9 : 2.2)) * (o.moving ? 0.09 : 0.025);
         drawBox(c, P, x - sn * size * 0.58, yy + size * 0.04, z - cs * size * 0.58, size * 1.06, size * 0.9, size * 0.08, ya + sw, '#a8142a', 0, alpha);      // capa
         drawBox(c, P, x - sn * size * 0.6, yy + size * 0.02, z - cs * size * 0.6, size * 1.1, size * 0.1, size * 0.1, ya + sw, wh, 0, alpha);                // barra de pele da capa

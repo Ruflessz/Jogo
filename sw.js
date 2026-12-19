@@ -1,6 +1,6 @@
 const CACHE = 'mare-argentea-app';
 const ARQUIVOS = ['./', 'index.html', 'manifest.json', 'estilo.css', 'bodoni.woff2',
-  'strings.js', 'constantes.js', 'personagens.js', 'graficos.js', 'nuvem.js', 'sistemas.js', 'sistemas.css', 'menu-mare.css', 'menu-mare.js', 'jogo.js',
+  'strings.js', 'constantes.js', 'personagens.js', 'graficos.js', 'nuvem.js', 'sistemas.js', 'sistemas.css', 'menu-mare.css', 'menu-mare.js', 'golla3d.js', 'golla.glb', 'jogo.js',
   'icon-192.png', 'icon-512.png',
   'bungee-latin-400-normal.woff2',
   'barlow-semi-condensed-latin-600-normal.woff2', 'barlow-semi-condensed-latin-700-normal.woff2', 'barlow-semi-condensed-latin-700-italic.woff2',

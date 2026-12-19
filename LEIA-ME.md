@@ -8,6 +8,7 @@ Publique o conteúdo desta pasta na raiz do repositório `Jogo`, substituindo os
 - `constantes.js`: versão, economia (tiros, cópias), login diário, missões, prêmios das provas
 - `strings.js`: textos do sistema
 - `personagens.js`: personagens e banners padrão
+- `golla3d.js` + `golla.glb`: modelo 3D da Golla. O `golla3d.js` é um leitor de GLB em WebGL (sem bibliotecas) que desenha o modelo por cima do canvas 2D com a mesma câmera do jogo. As poses (estalo, giro, arremesso, correr, respirar) ficam em `drawGolla3D` no `jogo.js`; a altura do modelo é `ALTURA` no topo do `golla3d.js`. Para trocar o modelo, substitua o `golla.glb` (1 malha com textura de cor; reduza a textura para 1024px para o PWA carregar rápido). Se o WebGL falhar, o jogo usa o cubo antigo.
 - `jogo.js`: mecânicas (as provas e seus HP estão em `ROOMS`)
 - `sistemas.js` / `sistemas.css`: conta, login diário, missões, correio, ranking
 - `nuvem.js`: ligação com o servidor (preencher URL e chave)
