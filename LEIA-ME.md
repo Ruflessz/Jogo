@@ -3,7 +3,8 @@
 Publique o conteúdo desta pasta na raiz do repositório `Jogo`, substituindo os arquivos antigos.
 
 ## Onde mexer
-- `menu-p5.css` / `menu-p5.js` / `p5-estrelas.svg` / fontes `.woff2` na raiz: visual dos menus (vermelho, preto e branco, letras de recorte). Cores no topo do CSS (`--p5r` vermelho, `--p5k` preto, `--p5w` branco). Fundo de cada tela: bloco `#p5bg[data-s=...]`. Fontes são os arquivos `.woff2` soltos na raiz (funcionam offline).
+- `menu-mare.css` / `menu-mare.js` / fontes `.woff2` na raiz: visual dos menus (mar escuro, prata e a cor do personagem de cada tela). Cores no topo do CSS (`--abismo`, `--prata`, `--espuma`); a cor de destaque de cada tela vem do personagem dela. Fundo e posição da lua de cada tela: bloco `#mare-bg[data-s=...]`.
+- `jogo.js`, bloco `PALCO`: qual personagem aparece em cada tela e de que lado ele entra (`de: 'l'` esquerda, `'b'` embaixo). Trocar o `id` troca o personagem e a cor da tela.
 - `constantes.js`: versão, economia (tiros, cópias), login diário, missões, prêmios das provas
 - `strings.js`: textos do sistema
 - `personagens.js`: personagens e banners padrão

@@ -5068,41 +5068,88 @@
         }
       }
 
-      function drawMenuScene(t, dt) {
-        updateAmbient(dt);
-        ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
-        ox = oy = 0;
-        view.rot = 0; view.cr = 1; view.sr = 0;
-        ctx.fillStyle = '#07050b'; ctx.fillRect(0, 0, W, H);
-        const g = ctx.createRadialGradient(W * 0.74, H * 0.58, 10, W * 0.74, H * 0.58, Math.max(W, H) * 0.62);
-        g.addColorStop(0, 'rgba(190, 28, 52, 0.62)'); g.addColorStop(0.5, 'rgba(90, 10, 30, 0.38)'); g.addColorStop(1, 'rgba(7, 5, 11, 0)');
-        ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
-        const land = W > H;
-        view.s = land ? clamp(Math.min(W / 14, H / 7), 30, 80) : clamp(Math.min(W / 6, H / 12), 30, 80);
-        view.x = 0; view.y = 0; view.z = 0; view.oy = land ? 0.72 : 0.5;
-        const top = H * (land ? 0.1 : 0.17), bot = H * view.oy + view.s * 0.5;
-        ctx.fillStyle = '#6178d8';
-        poly(ctx, [[0, top + 40], [W, top], [W, bot - 30], [0, bot + 10]]); ctx.fill();
-        ctx.fillStyle = 'rgba(255,255,255,.18)';
-        for (let x = 10; x < W; x += 14) for (let y = top + 46; y < top + 110; y += 14) ctx.fillRect(x, y, 2, 2);
-        const lead = save.team[1] || save.team[0];
-        if (lead) {
-          ctx.save(); ctx.translate(W - (land ? 250 : 34), (top + bot) / 2); ctx.rotate(Math.PI / 2);
-          ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = 'rgba(11,13,24,.85)';
-          ctx.font = '64px Bungee, "Arial Black", sans-serif';
-          ctx.fillText(ROSTER[lead].short.toUpperCase(), 0, 0, bot - top - 40); ctx.restore();
+      /* ---------- palco dos menus ----------
+         Um personagem (ou o time) por tela. Ao trocar de tela o anterior sai deslizando e o novo entra girando,
+         e a cor da tela (--tela) passa a ser a cor do personagem. Só desenha: não mexe em nenhuma regra. */
+      const PALCO = {
+        menu:     { ids: () => save.team.slice(0, 3), modo: 'linha', de: 'b' },
+        news:     { ids: () => ['sil'], de: 'l' },
+        gacha:    { ids: () => ['iri'], de: 'l' },
+        team:     { ids: () => save.team.slice(0, 3), modo: 'pilha', de: 'l' },
+        conta:    { ids: () => ['lyr'], de: 'l' },
+        correio:  { ids: () => ['vel'], de: 'l' },
+        missoes:  { ids: () => ['buf'], de: 'l' },
+        ranking:  { ids: () => ['zah'], de: 'l' },
+        build:    { ids: () => ['kit'], de: 'l' },
+        modes:    { ids: () => ['kai'], de: 'l' },
+        bosspick: { ids: () => ['atk'], de: 'l' },
+        result:   { ids: () => ['sil'], de: 'b' },
+        options:  { ids: () => ['nox'], de: 'l' },
+        credits:  { ids: () => ['kit', 'sil'], modo: 'pilha', de: 'l' }
+      };
+      const palco = { nome: null, atores: [], px: 0 };
+      const easeBack = x => { x = clamp(x, 0, 1); const c1 = 1.5, c3 = c1 + 1; return 1 + c3 * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2); };
+      const easeIn = x => { x = clamp(x, 0, 1); return x * x * x; };
+      function palcoIr(nome) {
+        const agora = performance.now() / 1000;
+        palco.atores.forEach(a => { if (!a.saindo) { a.saindo = true; a.t1 = agora; } });
+        palco.nome = nome;
+        const cfg = PALCO[nome];
+        if (!cfg || nome === 'play') return;
+        const ids = cfg.ids().filter(id => ROSTER[id]);
+        ids.forEach((id, i) => palco.atores.push({ id, i, n: ids.length, cfg, t0: agora + i * 0.09, saindo: false }));
+        if (ids.length) {
+          const lider = ids.length > 1 ? ids[Math.floor(ids.length / 2)] : ids[0];
+          root.style.setProperty('--tela', ROSTER[lider].color);
+          root.dataset.char = lider;
         }
-        const n = save.team.length;
-        save.team.forEach((id, i) => {
-          const x = (i - (n - 1) / 2) * 1.5, z = i === 1 ? 0.4 : -0.2;
-          shadow(x, z, 0.8, 0.5);
-          drawFighter(ctx, proj, id, x, 0.12 + Math.sin(t * 2 + i * 1.7) * 0.1, z, 1.25 + (i === 1 ? 0.2 : 0), -0.5 + Math.sin(t * 0.7 + i * 2) * 0.35, { show: true });
+      }
+      addEventListener('pointermove', e => { palco.px = (e.clientX / Math.max(1, W)) - 0.5; }, { passive: true });
+
+      function drawPalco(t) {
+        ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+        ctx.clearRect(0, 0, W, H);
+        const agora = performance.now() / 1000;
+        const land = W > H;
+        palco.atores = palco.atores.filter(a => !(a.saindo && agora - a.t1 > 0.5));
+        // quem sai desenha primeiro (fica atrás)
+        const ordem = palco.atores.slice().sort((p, q) => (q.saindo ? 1 : 0) - (p.saindo ? 1 : 0));
+        ordem.forEach(a => {
+          const cfg = a.cfg, linha = cfg.modo === 'linha', pilha = cfg.modo === 'pilha';
+          const entrou = clamp((agora - a.t0) / 0.75, 0, 1);
+          const e = a.saindo ? 1 - easeIn((agora - a.t1) / 0.4) : easeBack(entrou);
+          const v = 1 - e;                        // 1 = fora da tela, 0 = no lugar
+          if (!a.saindo && agora < a.t0) return;
+          // posição base (pés) e escala
+          let cx, by, s, size = 1.2, alpha = a.saindo ? clamp(e + 0.1, 0, 1) : clamp(entrou * 3, 0, 1);
+          if (land) {
+            s = H * (linha ? 0.15 : 0.19);
+            if (linha) { cx = W * (0.435 + (a.i - (a.n - 1) / 2) * 0.1); by = H * (a.i === Math.floor(a.n / 2) ? 0.86 : 0.82); if (a.n > 1 && a.i === Math.floor(a.n / 2)) size = 1.4; }
+            else if (pilha) { cx = W * (0.1 + a.i * 0.085); by = H * (0.88 - a.i * 0.08); s = H * (0.17 - a.i * 0.015); }
+            else { cx = W * 0.2; by = H * 0.88; }
+          } else {
+            s = W * (linha ? 0.1 : 0.16);
+            if (linha) { cx = W * (0.7 + (a.i - (a.n - 1) / 2) * 0.17); by = H * (a.i === Math.floor(a.n / 2) ? 0.17 : 0.155); s = W * 0.075; size = 1.15; }
+            else if (pilha) { cx = W * (0.6 + a.i * 0.12); by = H * (0.27 - a.i * 0.02); s = W * (0.14 - a.i * 0.015); }
+            else { cx = W * 0.74; by = H * 0.3; }
+          }
+          if (ROSTER[a.id].kit || ROSTER[a.id].sil || ROSTER[a.id].zah || ROSTER[a.id].kai) s *= 1.5;   // modelos detalhados são mais baixos que os cubos
+          let dx = 0, dy = 0, giro = 0;
+          const de = cfg.de;
+          if (de === 'l') { dx = -W * 0.55 * v; giro = -v * 4.2; }
+          else if (de === 'r') { dx = W * 0.55 * v; giro = v * 4.2; }
+          else { dy = H * 0.55 * v; giro = v * 3.1; }
+          if (a.saindo) { dx = -dx * 0.6; giro = -giro * 0.4; }
+          const flutua = Math.sin(t * 2 + a.i * 1.7) * 0.1;
+          const yaw = (land ? 0.55 : 0.4) + giro + Math.sin(t * 0.7 + a.i * 2) * 0.3 + palco.px * 0.9;
+          ctx.save();
+          ctx.globalAlpha = alpha;
+          const px = cx + dx, py = by + dy;
+          ctx.fillStyle = 'rgba(0,0,0,.34)';
+          ctx.beginPath(); ctx.ellipse(px, py + s * 0.04, s * size * 0.7 * (1 - flutua * 0.6), s * size * 0.2, 0, 0, 6.283); ctx.fill();
+          drawFighter(ctx, miniProj(px, py, s), a.id, 0, 0.12 + flutua, 0, size, yaw, { show: true, idle: true });
+          ctx.restore();
         });
-        ctx.fillStyle = 'rgba(255, 90, 110, .5)';
-        for (const a of ambient) { const q = proj(a.x, a.y, a.z); ctx.fillRect(q[0], q[1], a.s, a.s); }
-        const v = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.3, W / 2, H / 2, Math.max(W, H) * 0.8);
-        v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,0.7)');
-        ctx.fillStyle = v; ctx.fillRect(0, 0, W, H);
       }
 
       // navega\u00e7\u00e3o & \u00edcones
@@ -5173,6 +5220,7 @@
         if (name === 'play') startBattle();
         screen = name;
         root.dataset.screen = name;
+        palcoIr(name);
         holdBtn = holdKey = false;
         keys.clear();
         joyReset();
@@ -6574,15 +6622,16 @@
           Build.energyTick();
           draw();
           updateHud();
-        } else if (screen === 'menu' || screen === 'credits') {
-          drawMenuScene(t, dt);
+        } else {
+          drawPalco(t);
           if (screen === 'menu') drawNewsCard(t);
-        } else if (screen === 'news') {
-          if (newsShown !== bannerList) renderNews();
-          document.querySelectorAll('#newsList canvas').forEach(cv => paintNews(cv, cv._b, t));
-        } else if (screen === 'gacha') {
-          if (pull) { pull.t += dt; drawPull(t); }
-          else drawBanner(t);
+          else if (screen === 'news') {
+            if (newsShown !== bannerList) renderNews();
+            document.querySelectorAll('#newsList canvas').forEach(cv => paintNews(cv, cv._b, t));
+          } else if (screen === 'gacha') {
+            if (pull) { pull.t += dt; drawPull(t); }
+            else drawBanner(t);
+          }
         }
         requestAnimationFrame(frame);
       }
@@ -6608,7 +6657,7 @@
         passo(100, TXT.boot.pronto);
         $('bootGo').hidden = false;
       }
-      $('bootGo').addEventListener('click', () => { sfx.unlock(); $('boot').remove(); Live.onScreen(); });
+      $('bootGo').addEventListener('click', () => { sfx.unlock(); $('boot').remove(); palcoIr(screen); Live.onScreen(); });
       Sis.iniciar({
         save, persist, exportar, carregar, go, sfx, ROSTER, fighterIcon, darPersonagem,
         now: Live.now, mails: Live.mails, tela: () => screen,
