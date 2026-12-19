@@ -2,6 +2,17 @@
   "versao": "1.2.1",
   "noticias": [
     {
+      "id": "v1-2-1",
+      "tipo": "patch",
+      "titulo": "Versão 1.2.1: Cinemáticas da Golla",
+      "texto": "A Torre de Presentes ganhou cinemática de abertura e de final!",
+      "itens": [
+        "Abertura: a Golla gira cercada de fitas de luz, os presentes entram em órbita e voam para formar a base da torre",
+        "Final: a torre balança, tomba e chove presentes sobre o inimigo, com contagem do dano, confete e um Feliz Natal da Golla",
+        "O dano e o tempo da ult continuam os mesmos"
+      ]
+    },
+    {
       "id": "v1-2-0",
       "tipo": "patch",
       "titulo": "Versão 1.2.0: Natal com a Golla",

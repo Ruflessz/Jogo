@@ -259,6 +259,7 @@
           rumble() { noise(0.5, 0.1, 0, 200); tone('sawtooth', 70, 30, 0.5, 0.14); },
           shatter() { noise(0.3, 0.14, 0, 2400); tone('square', 2200, 600, 0.14, 0.05); tone('triangle', 1500, 400, 0.2, 0.05, 0.03); },
           drop(i) { tone('sine', 1100 + (i % 6) * 70, 380, 0.09, 0.04); },
+          bells(n) { const f = [1318, 1568, 1760, 2093, 1760, 1568]; for (let i = 0; i < (n || 6); i++) { tone('sine', f[i % 6], f[i % 6] * 0.99, 0.32, 0.045, i * 0.07); tone('triangle', f[i % 6] * 2, f[i % 6] * 2, 0.16, 0.018, i * 0.07); } },
           cap() {
             tone('sawtooth', 140, 42, 0.26, 0.14);
             tone('square', 880, 1320, 0.18, 0.08, 0.02);
@@ -344,7 +345,7 @@
       let queue = [], nums = [], parts = [], slashes = [], rings = [], orbs = [], pops = [], ghosts = [];
       let beams = [], fieldActors = [], callouts = [];
       let gifts = [], orns = [];
-      let banner = null, cine = null, cut = null;
+      let banner = null, cine = null;
       let hits = [], total = 0, best = 0, firstHit = null;
 
       const ambient = Array.from({ length: 24 }, () => ({
@@ -1143,19 +1144,6 @@
         });
       };
 
-
-      // cutscenes da ult da Golla (ult-golla.js): o jogo pausa enquanto o overlay toca; toque pula
-      function runCut(kind, done) {
-        if (!window.UltGolla || cut) { done(); return; }
-        const ov = document.createElement('canvas'); ov.className = 'ultcut'; root.appendChild(ov);
-        const snap = document.createElement('canvas'); snap.width = cv.width; snap.height = cv.height; snap.getContext('2d').drawImage(cv, 0, 0);
-        let ended = false; const born = performance.now();
-        const fin = () => { if (ended) return; ended = true; ov.remove(); cut = null; done(); };
-        const h = UltGolla[kind === 'open' ? 'play' : 'playClose'](ov, { snapshot: snap, onEnd: fin });
-        cut = { kill() { if (ended) return; ended = true; try { h.stop(); } catch (e) { } ov.remove(); cut = null; } };
-        ov.addEventListener('pointerdown', e => { e.preventDefault(); if (performance.now() - born > 1200) h.stop(); });
-      }
-
       // golla · suporte natalina
       const GOL_COLORS = ['#e63946', '#2fbf71', '#ffd84d', '#4f8dff', '#ff7ac3'];
       const GOL_FX = ['gvuln', 'gdef', 'gexp', 'girr', 'gfield'];      // efeitos de skill que a torre de presentes estende
@@ -1171,7 +1159,7 @@
 
       // neve (passiva da Golla e Campo de Natal)
       const snow = Array.from({ length: 150 }, () => ({ x: rnd(-9, 9), y: rnd(0, 7), z: rnd(-8, 8), vy: rnd(0.6, 1.3), ph: rnd(0, 6.283), s: rnd(1.6, 3.2) }));
-      const snowCount = () => Math.min(snow.length, Math.round(GRAF.particulas * ((timers.gfield > 0 ? 0.5 : 0) + (xmasOn() ? 0.16 : 0))));
+      const snowCount = () => Math.min(snow.length, Math.round(GRAF.particulas * ((timers.gfield > 0 ? 0.5 : 0) + (xmasOn() ? 0.16 : 0) + (cine && cine.kind === 'gol' ? 0.6 : 0))));
       function updateSnow(dt) {
         const n = snowCount();
         for (let i = 0; i < n; i++) {
@@ -1205,7 +1193,7 @@
           burst(w.x, GIFT_Y[g.n] + 0.3, w.z, GOL_COLORS[g.n % 5], 6, 3);
           sfx.drop(g.n);
         }
-        if (g.t >= g.dur && !g.fin) { g.fin = 1; runCut('close', golFall); }   // peteleco gigante, depois a torre cai de verdade
+        if (g.t >= g.dur) { if (Run.done) golFall(); else golCine('fin'); }
       }
 
       // Campo de Natal: força os Chains dos aliados (um a cada poucos segundos)
@@ -1630,23 +1618,7 @@
               hit('gol', GOL.m.s2, buffSnapshot(), true, { silentHit: true });
             });
           },
-          () => runCut('open', () => {               // Torre de Presentes (abertura em cutscene)
-            ultStart(1.5); dim = 1.5; faceTarget();
-            golSet('raise', 1.3);
-            ring(player.x, player.z, '#e63946', 3, 0.6, 7);
-            callout('PRESENTES PARA TODOS!', player.x, player.y + 2.3, player.z, '#ffe9a6');
-            after(0.7, () => {
-              st.gol = { t: 0, dur: GOL.ult.dur, rec: 0, n: 0, born: [] };
-              timers.gult = GOL.ult.dur; popIcon('gult', 'player');
-              for (let i = 0; i < 4; i++) after(i * 0.08, () => ring(player.x, player.z, GOL_COLORS[i], 2.5 + i * 1.6, 0.6, 8));
-              burst(player.x, 1, player.z, '#ffd84d', 40, 9);
-              shake = Math.max(shake, 1); flash = Math.max(flash, 0.5); sfx.reawake();
-            });
-            after(1.55, () => {                     // Golla sai de campo e não dá para trocar de volta
-              const me = save.team.indexOf('gol');
-              for (let k = 1; k < save.team.length; k++) { const s = (me + k) % save.team.length; if (save.team[s] !== 'gol') { swap(s); break; } }
-            });
-          })
+          () => golCine('open')                      // Torre de Presentes (cinemática de abertura; o final é golCine('fin'))
         ]
       };
 
@@ -1812,6 +1784,7 @@
           cine.t += dt;
           if (cine.kind === 'sil') { silverCineStep(dt); updateFx(dt); return; }
           if (cine.kind === 'kit') { kitCineStep(dt); updateFx(dt); return; }
+          if (cine.kind === 'gol') { golCineStep(dt); updateFx(dt); return; }
           if (cine.kind === 'nox') {
             if (!cine.hit && cine.t >= 1.3) { cine.hit = true; specialImpact(); }
             if (cine.t >= 2) cine = null;
@@ -3852,6 +3825,483 @@
         ctx.restore();
       }
 
+      // cinemáticas da golla · abertura (Torre de Presentes) e final (a torre cai)
+      const wrapPI = a => Math.atan2(Math.sin(a), Math.cos(a));
+      const GOL_INTRO = { dur: 3.9, orbit: 4, ornaments: 10 };
+
+      // posição de um presente da torre durante o final (a torre balança e tomba em direção ao alvo)
+      function golTowerPos(c, i, T) {
+        const h = GIFT_Y[Math.min(i, GOL.ult.gifts)];
+        const a = clamp((T - 0.35) / 1.1, 0, 1), L = a * a;
+        const wob = T > 0.1 ? Math.sin(T * 26 + i * 0.7) * 0.035 * Math.min(1, (T - 0.1) / 0.5) * (0.3 + h * 0.25) : 0;
+        return {
+          x: c.wx + c.dx * L * h * 0.55 - c.dz * wob,
+          y: h * (1 - L * 0.12),
+          z: c.wz + c.dz * L * h * 0.55 + c.dx * wob,
+          yaw: i * 0.9 + L * 0.3 * h
+        };
+      }
+
+      function golOrbitPos(c, k, T) {
+        const ang = T * 4.5 + k * (6.283 / GOL_INTRO.orbit), rr = 1.2 + 0.5 * sEase(clamp((T - 0.5) / 0.6, 0, 1));
+        return { x: c.sx0 + Math.cos(ang) * rr, y: 0.7 + 1.0 * sEase(clamp((T - 0.5) / 0.7, 0, 1)) + Math.sin(T * 3 + k) * 0.15, z: c.sz0 + Math.sin(ang) * rr };
+      }
+
+      function golCine(id) {
+        const fin = id === 'fin', t = getPrimaryTarget(), w = golTower(), gs = golSpot();
+        const ld = Math.hypot(t.x - w.x, t.z - w.z) || 1;
+        const c = {
+          kind: 'gol', id, t: 0, dur: fin ? 6 : GOL_INTRO.dur, sum: 0, roll: 0, glow: 0,
+          tx: t.x, tz: t.z, wx: w.x, wz: w.z, gx: gs.x, gz: gs.z,
+          dx: (t.x - w.x) / ld, dz: (t.z - w.z) / ld, b2: Math.atan2(t.z - w.z, t.x - w.x),
+          ev: [], ei: 0, fly: [], orb: [], landed: 0, landT: [], pile: [], blasts: [], cracks: null, crackP: 0, pillar: -9,
+          launched: {}, golIn: false, golOut: false, confetti: false
+        };
+        const E = (tm, fn) => c.ev.push([tm, fn]);
+        const blast = (x, z, r) => c.blasts.push({ x, z, r, t0: c.t, dur: 0.5 });
+        hideHint();
+
+        if (!fin) {
+          // ---------- ABERTURA: Golla gira, ribbons de luz, presentes em órbita voam e formam a base da torre ----------
+          const sx = player.x, sz = player.z, ux0 = t.x - sx, uz0 = t.z - sz, ud = Math.hypot(ux0, uz0) || 1;
+          player.dash = player.jump = null; player.y = 0;
+          c.sx0 = sx; c.sz0 = sz; c.ux = ux0 / ud; c.uz = uz0 / ud; c.b = Math.atan2(uz0, ux0);
+          c.S = { x: sx, y: 0, z: sz, yaw: Math.atan2(ux0, uz0), pose: { k: 'ready', p: 1 } };
+          const S0 = c.S;
+          for (let k = 0; k < GOL_INTRO.orbit; k++) c.orb.push({ k, show: 0.55 + k * 0.1, T0: 1.95 + k * 0.14, dur: 0.6, x0: 0, y0: 0, z0: 0 });
+          for (let k = 0; k < GOL_INTRO.orbit; k++) {
+            const o = c.orb[k];
+            E(o.T0, () => { const p = golOrbitPos(c, k, c.t); o.x0 = p.x; o.y0 = p.y; o.z0 = p.z; sfx.whoosh(); });
+            E(o.T0 + o.dur, () => {
+              c.landed = k + 1; c.landT[k] = c.t;
+              ring(w.x, w.z, GOL_COLORS[k % 5], 1.8, 0.4, 5);
+              burst(w.x, GIFT_Y[k] + 0.3, w.z, GOL_COLORS[k % 5], 10, 5);
+              shake = Math.max(shake, 0.3); sfx.drop(k + 2);
+            });
+          }
+          E(0.05, () => sfx.whoosh());
+          E(0.4, () => {
+            sfx.reawake(); flash = Math.max(flash, 0.3);
+            ring(S0.x, S0.z, '#e63946', 3.2, 0.55, 7); ring(S0.x, S0.z, '#35c98a', 4.6, 0.75, 5);
+          });
+          E(1.0, () => {
+            sfx.bells(7); c.glow = 1; shake = Math.max(shake, 0.6); flash = Math.max(flash, 0.4);
+            burst(S0.x, 1.4, S0.z, '#ffd84d', 34, 8); burst(S0.x, 1.4, S0.z, '#ffffff', 24, 6);
+            [2.4, 3.6, 4.8].forEach((r, i) => ring(S0.x, S0.z, GOL_COLORS[i], r, 0.6 + i * 0.1, 8 - i * 2));
+          });
+          E(1.25, () => { sfx.cap(); shake = Math.max(shake, 0.5); });
+          E(1.9, () => {
+            sfx.whoosh();
+            for (let i = 0; i < GOL_INTRO.ornaments; i++) burst(S0.x + Math.cos(i * 0.63) * 2, 1.2, S0.z + Math.sin(i * 0.63) * 2, GOL_COLORS[i % 5], 4, 5);
+          });
+          E(2.2, () => sfx.whoosh());
+          E(3.0, () => {
+            c.pillar = c.t; sfx.rumble(); sfx.bells(5); shake = Math.max(shake, 0.8); flash = Math.max(flash, 0.4);
+            for (let i = 0; i < 3; i++) ring(w.x, w.z, GOL_COLORS[i], 2.4 + i * 1.5, 0.6 + i * 0.1, 8 - i * 2);
+            burst(w.x, 1, w.z, '#ffd84d', 40, 9); burst(w.x, 2.4, w.z, '#ffffff', 24, 6);
+          });
+          ghost('gol');
+        } else {
+          // ---------- FINAL: a torre balança, tomba e os presentes caem em chuva sobre o inimigo ----------
+          const g = st.gol, n = Math.max(6, g.n), each = g.rec * GOL.ult.share / n, extra = n - g.n;
+          c.g = g; c.n = n; c.each = each;
+          st.gol = null; timers.gult = 0;
+          c.tLast = 1.45 + (n - 1) * 0.09 + 0.62; c.tG = c.tLast + 0.55; c.dur = c.tLast + 2.6;
+          c.S = { x: gs.x, y: 0, z: gs.z, yaw: Math.atan2(t.x - gs.x, t.z - gs.z), pose: { k: 'ready', p: 1 } };
+          E(0.15, () => { sfx.rumble(); applyEffect('gamp', 'player'); });
+          E(0.55, () => { sfx.rumble(); shake = Math.max(shake, 0.5); ring(w.x, w.z, '#ffe9a6', 2.6, 0.6, 7); });
+          E(1.1, () => { sfx.rumble(); shake = Math.max(shake, 0.9); sfx.bells(4); });
+          for (let k = 0; k < n; k++) {
+            const T0 = 1.45 + k * 0.09, last = k === n - 1;
+            const s = k < extra ? g.n : g.n - 1 - (k - extra);          // presentes saem de cima para baixo
+            const f = { T0, dur: 0.62, s, k, x1: t.x + rnd(-0.7, 0.7), z1: t.z + rnd(-0.7, 0.7), yaw: rnd(0, 6.283), real: k >= extra };
+            c.fly.push(f);
+            if (f.real) E(T0, () => { c.launched[s] = true; });
+            E(T0, () => { if (k % 3 === 0) sfx.whoosh(); });
+            E(T0 + f.dur, () => {
+              const v = deal(each, false, { big: last, soft: !last, raw: true, uncap: true, color: '#ffd84d', who: 'gol', silentHit: true }, t);
+              c.sum += v;
+              const si = Math.min(s, GOL.ult.gifts - 1);
+              c.pile.push({ x: t.x + rnd(-1.3, 1.3), z: t.z + rnd(-1.1, 1.1), s: rnd(0.28, 0.4), col: GOL_COLORS[(si + k) % 5], rib: giftRib(si + k), yaw: rnd(0, 6.283), born: c.t });
+              ring(t.x + rnd(-0.5, 0.5), t.z + rnd(-0.5, 0.5), GOL_COLORS[k % 5], 2.0 + (k % 3), 0.4, 6);
+              burst(t.x, 1.1, t.z, GOL_COLORS[k % 5], 10, 6);
+              blast(t.x + rnd(-1, 1), t.z + rnd(-1, 1), 1.1);
+              shake = Math.max(shake, 0.35); t.shake = Math.max(t.shake || 0, 0.6); t.flash = Math.max(t.flash || 0, 0.7);
+              sfx.drop(k);
+            });
+          }
+          E(c.tLast, () => {
+            flash = 1; shake = 2.2; sfx.cap(); sfx.shatter(); sfx.rumble(); c.glow = 1; c.confetti = true;
+            c.cracks = silCracks(t.x, t.z, 12, 4.4); c.crackP = 0.01;
+            [3, 5, 7, 9].forEach((r, j) => ring(t.x, t.z, j % 2 ? '#e63946' : '#ffd84d', r, 0.55 + j * 0.1, 11 - j * 2));
+            burst(t.x, 1.3, t.z, '#ffffff', 70, 12); burst(t.x, 1, t.z, '#ffd84d', 50, 10); burst(t.x, 1, t.z, '#35c98a', 36, 9);
+            blast(t.x, t.z, 4.6);
+            slashLine('#ffffff', 13, 16, 0.7); slashLine('#e63946', 11, 10, -0.7); slashLine('#35c98a', 11, 8, 1.6);
+          });
+          E(c.tG, () => {
+            c.golIn = true; sfx.bells(6);
+            burst(gs.x, 1, gs.z, '#ffffff', 26, 6); burst(gs.x, 1, gs.z, '#e63946', 16, 5);
+            ring(gs.x, gs.z, '#e63946', 2.6, 0.5, 6); ring(gs.x, gs.z, '#35c98a', 3.6, 0.7, 4);
+          });
+          E(c.dur - 0.5, () => {
+            c.golOut = true; sfx.whoosh();
+            burst(gs.x, 1, gs.z, '#ffffff', 30, 7); ring(gs.x, gs.z, '#ffe9a6', 3, 0.5, 6);
+          });
+        }
+        c.ev.sort((a, b) => a[0] - b[0]);
+        cine = c;
+      }
+
+      function golCineStep(dt) {
+        const c = cine, T = c.t, fin = c.id === 'fin', S0 = c.S, w = { x: c.wx, z: c.wz };
+        while (c.ei < c.ev.length && c.ev[c.ei][0] <= T) { const fn = c.ev[c.ei][1]; c.ei++; fn(); }
+        c.glow = Math.max(0, c.glow - dt * 3);
+        if (c.crackP > 0 && c.crackP < 1) c.crackP = Math.min(1, c.crackP + dt * 2.2);
+        for (const e of enemies) { e.shake = Math.max(0, (e.shake || 0) - dt * 2.5); e.flash = Math.max(0, (e.flash || 0) - dt * 4); }
+        const room = () => parts.length < GRAF.particulas * 1.4;
+
+        if (!fin) {
+          if (T < 0.45) S0.pose = { k: 'ready', p: 1 };
+          else if (T < 1.45) S0.pose = { k: 'raise', p: (T - 0.45) / 1.0 };
+          else if (T < 2.2) S0.pose = { k: 'snap', p: (T - 1.45) / 0.75 };
+          else if (T < 3.0) {
+            const u = (T - 2.2) / 0.8, e = sEase(u);
+            S0.x = lerp(c.sx0, c.gx, e); S0.z = lerp(c.sz0, c.gz, e); S0.y = Math.sin(Math.PI * u) * 2.2;
+            S0.yaw = Math.atan2(c.wx - S0.x, c.wz - S0.z);
+            S0.pose = { k: 'raise', p: u * 0.5 };
+          } else {
+            S0.x = c.gx; S0.z = c.gz; S0.y = 0; S0.yaw = Math.atan2(c.wx - c.gx, c.wz - c.gz);
+            S0.pose = { k: 'toss', p: (T % 0.6) / 0.6 };
+          }
+          if (T > 0.45 && T < 1.45 && room() && Math.random() < dt * 60) {
+            const a = rnd(0, 6.283), r = rnd(0.4, 1.4);
+            parts.push({ x: S0.x + Math.cos(a) * r, y: rnd(0.1, 0.6), z: S0.z + Math.sin(a) * r, vx: 0, vy: rnd(2, 4.5), vz: 0, g: -1, t: 0, life: 0.6, color: pick(GOL_COLORS), s: rnd(0.07, 0.13) });
+          }
+          if (T > 2.2 && T < 3.0 && room() && Math.random() < dt * 70) parts.push({ x: S0.x, y: S0.y + 0.4, z: S0.z, vx: rnd(-1, 1), vy: rnd(-0.5, 1), vz: rnd(-1, 1), g: 2, t: 0, life: 0.45, color: pick(GOL_COLORS), s: rnd(0.07, 0.12) });
+        } else {
+          for (const f of c.fly) {                       // rastro dos presentes em voo
+            if (T < f.T0 || T >= f.T0 + f.dur || !room()) continue;
+            const p = golFlyPos(c, f, T);
+            parts.push({ x: p.x, y: p.y, z: p.z, vx: rnd(-0.4, 0.4), vy: rnd(-0.2, 0.6), vz: rnd(-0.4, 0.4), g: 0, t: 0, life: 0.28, color: GOL_COLORS[f.k % 5], s: rnd(0.07, 0.11) });
+          }
+          if (T < 1.45 && room() && Math.random() < dt * 30) {
+            const top = GIFT_Y[Math.min(c.g.n, GOL.ult.gifts)] + 0.4;
+            parts.push({ x: c.wx + rnd(-0.4, 0.4), y: top + rnd(0, 0.5), z: c.wz + rnd(-0.4, 0.4), vx: rnd(-0.6, 0.6), vy: rnd(0.5, 1.6), vz: rnd(-0.6, 0.6), g: 1, t: 0, life: 0.5, color: '#ffe9a6', s: rnd(0.06, 0.1) });
+          }
+          if (c.confetti && T < c.tLast + 1.6 && room()) {
+            for (let i = 0; i < 2; i++) parts.push({ x: c.tx + rnd(-3.2, 3.2), y: rnd(4, 6.5), z: c.tz + rnd(-3, 3), vx: rnd(-0.7, 0.7), vy: -rnd(1.4, 3), vz: rnd(-0.7, 0.7), g: 0, t: 0, life: rnd(1, 1.8), color: pick(GOL_COLORS.concat(['#ffffff', '#ffe9a6'])), s: rnd(0.08, 0.14) });
+          }
+          if (c.golIn && !c.golOut) {
+            const k = T - c.tG;
+            S0.pose = k < 0.9 ? { k: 'raise', p: k / 0.9 } : { k: 'toss', p: (T % 0.6) / 0.6 };
+          }
+        }
+
+        if (c.t >= c.dur) {
+          view.rot = 0; view.cr = 1; view.sr = 0;
+          cine = null;
+          st.lock = st.busy = time + 0.2; st.combo = 0;
+          if (fin) {
+            banner = { title: 'Torre de Presentes · ' + Math.round(GOL.ult.share * 100) + '% do dano registrado (' + short(c.g.rec) + ')', value: c.sum, t: 0 };
+          } else {
+            const n0 = c.landed;
+            st.gol = { t: 0, dur: GOL.ult.dur, rec: 0, n: n0, born: Array.from({ length: n0 }, () => -9) };
+            timers.gult = GOL.ult.dur; popIcon('gult', 'player');
+            ring(player.x, player.z, '#e63946', 3, 0.6, 7);
+            st.ultUntil = 0; st.swapAt = 0;
+            const me = save.team.indexOf('gol');
+            for (let k = 1; k < save.team.length; k++) { const s = (me + k) % save.team.length; if (save.team[s] !== 'gol') { swap(s); break; } }
+          }
+        }
+      }
+
+      function golFlyPos(c, f, T) {
+        const u = clamp((T - f.T0) / f.dur, 0, 1), a = golTowerPos(c, f.s, f.T0);
+        return { x: lerp(a.x, f.x1, u), z: lerp(a.z, f.z1, u), y: lerp(a.y + 0.2, 0.9, u) + Math.sin(Math.PI * u) * 4.2, u, yaw: a.yaw + u * 8 };
+      }
+
+      function golCam() {
+        const c = cine, T = c.t, fin = c.id === 'fin', PI2 = Math.PI / 2;
+        c.roll = 0;
+        if (!fin) {
+          const rotA = c.b - 0.3, rotE = rotA - 0.1, rotB = rotE + wrapPI(c.b2 - rotE);
+          const sx = c.sx0, sz = c.sz0, mx = lerp(sx, c.wx, 0.85), mz = lerp(sz, c.wz, 0.85);
+          if (T < 1.45) {
+            const u = T / 1.45, e = sEase(u);
+            camSet(sx - c.ux * 0.2, sz - c.uz * 0.2, lerp(0.9, 1.7, u), lerp(3.4, 2.2, e), lerp(0.62, 0.6, u), rotA + lerp(0.5, -0.1, e));
+            c.roll = lerp(-0.12, 0.04, u);
+          } else if (T < 2.0) {
+            const e = sEase((T - 1.45) / 0.55);
+            camSet(lerp(sx, mx, e), lerp(sz, mz, e), lerp(1.7, 1.6, e), lerp(2.2, 1.7, e), 0.6, lerp(rotE, rotB, e));
+            c.roll = lerp(0.04, 0, e);
+          } else {
+            const u = clamp((T - 2.0) / 1.9, 0, 1), e = sEase(clamp((T - 2.0) / 0.6, 0, 1));
+            camSet(lerp(mx, c.wx + 0.5, e), lerp(mz, c.wz + 0.3, e), lerp(1.6, 1.5, u), lerp(1.7, 2.0, sEase(u)), 0.62, rotB + 0.12 * Math.sin(T * 1.5));
+            c.roll = 0.02 * Math.sin(T * 3);
+          }
+        } else {
+          const b2 = c.b2, mx = (c.wx + c.tx) / 2, mz = (c.wz + c.tz) / 2;
+          if (T < 1.45) {
+            const u = sEase(T / 1.45);
+            camSet(lerp(c.wx, c.wx + c.dx * 1.2, u), lerp(c.wz, c.wz + c.dz * 1.2, u), lerp(2.0, 2.7, u), lerp(2.5, 2.0, u), 0.68, b2 + lerp(0.35, 0, u));
+            c.roll = 0.025 * Math.sin(T * 24) * clamp(T / 0.8, 0, 1);
+          } else if (T < c.tLast) {
+            const e = sEase(clamp((T - 1.45) / Math.max(0.8, c.tLast - 1.45 - 0.3), 0, 1));
+            camSet(lerp(c.wx + c.dx * 1.2, mx, e), lerp(c.wz + c.dz * 1.2, mz, e), lerp(2.7, 1.3, e), lerp(2.0, 1.45, e), lerp(0.68, 0.62, e), b2 + 0.3 * e);
+            c.roll = 0.03 * Math.sin(T * 9);
+          } else if (T < c.tLast + 0.4) {
+            const u = (T - c.tLast) / 0.4;
+            camSet(c.tx, c.tz, 1.0, lerp(3.0, 2.4, u), 0.56, b2 - 0.5 + u * 0.3);
+            c.roll = lerp(0.16, 0.0, u);
+          } else {
+            const u = sEase(clamp((T - c.tLast - 0.4) / (c.dur - c.tLast - 0.4), 0, 1));
+            camSet(lerp(c.tx, lerp(c.tx, c.gx, 0.62), u), lerp(c.tz, lerp(c.tz, c.gz, 0.62), u), lerp(1.0, 1.5, u), lerp(2.4, 1.3, u), 0.6, b2 + lerp(-0.2, 0.15, u));
+            c.roll = 0.02 * Math.sin(T * 2.4);
+          }
+        }
+      }
+
+      function golDrawCracks(c) {
+        if (!c.cracks) return;
+        const T = c.t, cp = c.crackP || 0, pulse = 0.5 + 0.5 * Math.sin(T * 14);
+        ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+        for (const pass of [0, 1, 2]) {
+          ctx.strokeStyle = pass === 0 ? 'rgba(6,4,10,0.95)' : pass === 1 ? 'rgba(255,216,77,' + (0.55 + c.glow * 0.4 + pulse * 0.15) + ')' : 'rgba(255,255,255,' + (0.35 + c.glow * 0.65) + ')';
+          ctx.lineWidth = pass === 0 ? 7 : pass === 1 ? 3.4 : 1.4;
+          ctx.beginPath();
+          for (const pl of c.cracks) {
+            const n = Math.max(2, Math.ceil(pl.length * cp));
+            for (let i = 0; i < n && i < pl.length; i++) { const q = proj(pl[i][0], 0, pl[i][1]); i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]); }
+          }
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      function golCineGround() {
+        const c = cine, T = c.t, fin = c.id === 'fin';
+        const fade = T > c.dur - 0.55 ? clamp((c.dur - T) / 0.55, 0, 1) : 1;
+        const dark = (fin ? clamp(T / 0.5, 0, 0.38) : clamp(T / 0.6, 0, 0.5)) * fade;
+        ctx.fillStyle = 'rgba(14, 4, 16, ' + dark + ')'; ctx.fillRect(0, 0, W, H);
+        for (const e of enemies) if (e.alive) shadow(e.x, e.z, e.r, 0.42);
+        if (!fin) {
+          shadow(c.S.x, c.S.z, 0.72, 0.42);
+          const a = clamp((T - 0.4) / 0.4, 0, 1) * (T > 1.9 ? clamp((2.4 - T) / 0.5, 0, 1) : 1);
+          if (a > 0) drawSigil(c.sx0, 0.02, c.sz0, 2.7, T * 0.9, a * 0.7, '#ff8a96');
+          if (T > 1.9) drawSigil(c.wx, 0.02, c.wz, 2.4, -T * 0.7, clamp((T - 1.9) / 0.5, 0, 1) * 0.65 * fade, '#7dffb8');
+        } else {
+          const a = 0.65 * (1 - clamp((T - 1.2) / 0.5, 0, 1));
+          if (a > 0) drawSigil(c.wx, 0.02, c.wz, 2.4, -T * 0.7, a, '#ffe9a6');
+          if (T > c.tLast) drawSigil(c.tx, 0.02, c.tz, 4.4, T * 0.6, clamp((T - c.tLast) / 0.4, 0, 1) * 0.55 * fade, '#ffd84d');
+          golDrawCracks(c);
+        }
+      }
+
+      function golCineBodies(bodies) {
+        const c = cine, T = c.t, fin = c.id === 'fin', tt = performance.now() / 1000, S0 = c.S;
+        const gift = (x, y, z, s, yaw, col, rib, al) => bodies.push({ z, x, f: () => { if (al !== undefined) ctx.globalAlpha = al; drawGift(ctx, proj, x, y, z, s, s * 0.5, yaw, col, rib, 1); ctx.globalAlpha = 1; } });
+        if (!fin) {
+          bodies.push({ z: S0.z, x: S0.x, f: () => drawFighter(ctx, proj, 'gol', S0.x, S0.y, S0.z, 1.2, S0.yaw, { pose: S0.pose, t: tt }) });
+          if (T > 0.6 && T < 1.9) {                                  // enfeites em órbita
+            const k = clamp((T - 0.6) / 0.3, 0, 1) * clamp((1.9 - T) / 0.2, 0, 1);
+            for (let i = 0; i < GOL_INTRO.ornaments; i++) {
+              const a = -T * 3 + i * 0.628, r = 1.9 + 0.4 * Math.sin(T * 2 + i), y = 1.1 + 0.6 * Math.sin(i + T * 2.4);
+              const x = c.sx0 + Math.cos(a) * r, z = c.sz0 + Math.sin(a) * r;
+              bodies.push({ z, x, f: () => drawCube(ctx, proj, x, y, z, 0.2 * k, T * 3 + i, GOL_COLORS[i % 5], 0.25, 1) });
+            }
+          }
+          for (const o of c.orb) {
+            if (T < o.show) continue;
+            if (T < o.T0) {                                            // orbitando Golla
+              const p = golOrbitPos(c, o.k, T), s = giftSize(o.k) * clamp((T - o.show) / 0.25, 0, 1);
+              if (s > 0.02) gift(p.x, p.y, p.z, s, T * 3 + o.k, GOL_COLORS[o.k % 5], giftRib(o.k));
+            } else if (T < o.T0 + o.dur) {                             // voando até a torre
+              const u = (T - o.T0) / o.dur, e = sEase(u);
+              gift(lerp(o.x0, c.wx, e), lerp(o.y0, GIFT_Y[o.k] + 0.2, e) + Math.sin(Math.PI * u) * 1.9, lerp(o.z0, c.wz, e), giftSize(o.k), o.k * 0.9 + u * 7, GOL_COLORS[o.k % 5], giftRib(o.k));
+            }
+          }
+          if (c.landed > 0) {
+            bodies.push({ z: c.wz, x: c.wx, f: () => {
+              shadow(c.wx, c.wz, 0.6, 0.35);
+              for (let i = 0; i < c.landed; i++) {
+                const age = T - c.landT[i], drop = age < 0.3 ? Math.pow(1 - age / 0.3, 2) * 1.6 : 0;
+                drawGift(ctx, proj, c.wx + Math.sin(i * 12.9) * 0.07, GIFT_Y[i] + drop, c.wz + Math.cos(i * 7.7) * 0.07, giftSize(i), giftSize(i) * 0.5, i * 0.9, GOL_COLORS[i % 5], giftRib(i), 1);
+              }
+            } });
+          }
+        } else {
+          const g = c.g;
+          bodies.push({ z: c.wz, x: c.wx, f: () => {
+            shadow(c.wx, c.wz, 0.6, 0.35);
+            for (let i = 0; i < g.n; i++) {
+              if (c.launched[i]) continue;
+              const p = golTowerPos(c, i, T);
+              drawGift(ctx, proj, p.x, p.y, p.z, giftSize(i), giftSize(i) * 0.5, p.yaw, GOL_COLORS[i % 5], giftRib(i), 1);
+            }
+          } });
+          for (const f of c.fly) {
+            if (T < f.T0 || T >= f.T0 + f.dur) continue;
+            const p = golFlyPos(c, f, T), si = Math.min(f.s, GOL.ult.gifts - 1);
+            bodies.push({ z: p.z, x: p.x, f: () => {
+              const sp = proj(p.x, 0, p.z);
+              ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.beginPath(); ctx.ellipse(sp[0], sp[1], 9 * (1 - p.y * 0.05), 4, 0, 0, 6.283); ctx.fill();
+              drawGift(ctx, proj, p.x, p.y, p.z, giftSize(si) + 0.1, (giftSize(si) + 0.1) * 0.5, p.yaw, GOL_COLORS[si % 5], giftRib(si), 1);
+            } });
+          }
+          const endA = T > c.dur - 0.5 ? clamp((c.dur - T) / 0.5, 0, 1) : 1;
+          for (const p of c.pile) {
+            const age = T - p.born, bounce = age < 0.35 ? Math.pow(1 - age / 0.35, 2) * 0.7 : 0;
+            gift(p.x, bounce, p.z, p.s, p.yaw, p.col, p.rib, endA);
+          }
+          if (c.golIn && !c.golOut) {
+            const k = clamp((T - c.tG) / 0.3, 0, 1), sz = 0.95 * (1 + 0.25 * Math.sin(k * Math.PI)) * k;
+            bodies.push({ z: S0.z, x: S0.x, f: () => { shadow(S0.x, S0.z, 0.7 * k, 0.4); drawFighter(ctx, proj, 'gol', S0.x, 0, S0.z, Math.max(0.05, sz), S0.yaw, { pose: S0.pose, t: tt }); } });
+          }
+        }
+      }
+
+      function golCineFx() {
+        const c = cine, T = c.t, fin = c.id === 'fin';
+        ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round';
+        if (!fin) {
+          if (T > 0.4 && T < 2.3) {                                    // fitas de luz em espiral
+            const p = clamp((T - 0.4) / 0.7, 0, 1), fade = T > 1.9 ? clamp((2.3 - T) / 0.4, 0, 1) : 1;
+            ['#ff4d5e', '#4dffa8', '#ffd84d'].forEach((col, r) => {
+              ctx.strokeStyle = col; ctx.lineWidth = 3.2; ctx.globalAlpha = 0.85 * fade;
+              ctx.beginPath();
+              for (let i = 0; i <= 46; i++) {
+                const f = i / 46, h = f * 3.8 * p, a = T * 5 + r * 2.094 + f * 7, rad = 0.5 + 0.45 * Math.sin(f * Math.PI) + 0.1 * Math.sin(T * 6 + f * 9);
+                const q = proj(c.sx0 + Math.cos(a) * rad, h, c.sz0 + Math.sin(a) * rad);
+                i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]);
+              }
+              ctx.stroke();
+            });
+            ctx.globalAlpha = 1;
+          }
+          if (T > 1.0 && T < 1.6) {                                    // raios de estrela
+            const p = (T - 1.0) / 0.6, q = proj(c.sx0, 1.3, c.sz0), R = lerp(20, Math.max(W, H) * 0.7, sEase(p));
+            for (let i = 0; i < 16; i++) {
+              const a = i / 16 * 6.283 + 0.2;
+              ctx.strokeStyle = i % 2 ? '#fff6c8' : '#ff8a96'; ctx.globalAlpha = (1 - p) * 0.8; ctx.lineWidth = i % 2 ? 2 : 4;
+              ctx.beginPath(); ctx.moveTo(q[0] + Math.cos(a) * R * 0.2, q[1] + Math.sin(a) * R * 0.2); ctx.lineTo(q[0] + Math.cos(a) * R, q[1] + Math.sin(a) * R); ctx.stroke();
+            }
+            ctx.globalAlpha = 1;
+          }
+          if (c.glow > 0) {
+            const q = proj(c.sx0, 1.2, c.sz0), R = 130 * c.glow + 20, g = ctx.createRadialGradient(q[0], q[1], 0, q[0], q[1], R);
+            g.addColorStop(0, 'rgba(255,240,200,' + 0.6 * c.glow + ')'); g.addColorStop(1, 'rgba(255,90,110,0)');
+            ctx.fillStyle = g; ctx.fillRect(q[0] - R, q[1] - R, R * 2, R * 2);
+          }
+          if (c.pillar > -1) {                                         // coluna de luz sobre a torre
+            const p = clamp((T - c.pillar) / 0.9, 0, 1), q0 = proj(c.wx, 0, c.wz), q1 = proj(c.wx, 9, c.wz), bw = 0.9 * view.s * (1 - p * 0.5);
+            const g = ctx.createLinearGradient(q0[0] - bw, 0, q0[0] + bw, 0);
+            g.addColorStop(0, 'rgba(255,216,77,0)'); g.addColorStop(0.5, 'rgba(255,246,200,' + 0.85 * (1 - p) + ')'); g.addColorStop(1, 'rgba(255,216,77,0)');
+            ctx.fillStyle = g; ctx.fillRect(q0[0] - bw, q1[1], bw * 2, q0[1] - q1[1]);
+          }
+        } else {
+          if (T < 1.5) {                                               // halo dourado pulsando no topo da torre
+            const p = golTowerPos(c, c.g.n, T), q = proj(p.x, p.y + 0.5, p.z);
+            const R = (60 + 24 * Math.sin(T * 14)) * (view.s / S), g = ctx.createRadialGradient(q[0], q[1], 0, q[0], q[1], R);
+            g.addColorStop(0, 'rgba(255,240,190,0.55)'); g.addColorStop(1, 'rgba(255,200,80,0)');
+            ctx.fillStyle = g; ctx.fillRect(q[0] - R, q[1] - R, R * 2, R * 2);
+          }
+          for (const bl of c.blasts) {
+            const p = (T - bl.t0) / bl.dur;
+            if (p < 0 || p >= 1) continue;
+            const q = proj(bl.x, 0.5 + p * 0.5, bl.z), R = bl.r * view.s * (0.35 + 0.9 * Math.sqrt(p)), g = ctx.createRadialGradient(q[0], q[1], 0, q[0], q[1], R);
+            g.addColorStop(0, 'rgba(255,252,225,' + 0.95 * (1 - p) + ')'); g.addColorStop(0.35, 'rgba(255,216,77,' + 0.7 * (1 - p) + ')'); g.addColorStop(0.7, 'rgba(230,57,70,' + 0.4 * (1 - p) + ')'); g.addColorStop(1, 'rgba(53,201,138,0)');
+            ctx.fillStyle = g; ctx.fillRect(q[0] - R, q[1] - R, R * 2, R * 2);
+          }
+          if (c.glow > 0) {
+            const q = proj(c.tx, 1, c.tz), R = 220 * c.glow + 30, g = ctx.createRadialGradient(q[0], q[1], 0, q[0], q[1], R);
+            g.addColorStop(0, 'rgba(255,250,225,' + 0.7 * c.glow + ')'); g.addColorStop(1, 'rgba(255,200,80,0)');
+            ctx.fillStyle = g; ctx.fillRect(q[0] - R, q[1] - R, R * 2, R * 2);
+          }
+        }
+        ctx.restore();
+      }
+
+      function golStar(c, x, y, r, rot) {
+        c.beginPath();
+        for (let i = 0; i < 8; i++) {
+          const a = rot + i * Math.PI / 4, rr = i % 2 ? r * 0.28 : r;
+          i ? c.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr) : c.moveTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr);
+        }
+        c.closePath(); c.fill();
+      }
+
+      // faixa diagonal de título (entra pela esquerda, sai pela direita)
+      function golBand(txt, sub, k, yf) {
+        const c = ctx, h = clamp(W * 0.27, 84, 128), y = H * (yf || 0.4), sk = 26, tw = performance.now() / 1000;
+        c.save();
+        c.translate(k * W * 1.1 + ox * 0.5, oy * 0.5);
+        const g = c.createLinearGradient(0, 0, W, 0);
+        g.addColorStop(0, 'rgba(90,6,22,0.94)'); g.addColorStop(0.5, 'rgba(200,28,52,0.96)'); g.addColorStop(1, 'rgba(90,6,22,0.94)');
+        c.fillStyle = g;
+        c.beginPath(); c.moveTo(-40, y - h / 2 + sk); c.lineTo(W + 40, y - h / 2 - sk); c.lineTo(W + 40, y + h / 2 - sk); c.lineTo(-40, y + h / 2 + sk); c.closePath(); c.fill();
+        c.lineWidth = 3; c.strokeStyle = '#ffd84d';
+        c.beginPath(); c.moveTo(-40, y - h / 2 + sk); c.lineTo(W + 40, y - h / 2 - sk); c.stroke();
+        c.strokeStyle = '#35c98a';
+        c.beginPath(); c.moveTo(-40, y + h / 2 + sk); c.lineTo(W + 40, y + h / 2 - sk); c.stroke();
+        c.lineWidth = 1.2; c.strokeStyle = 'rgba(255,255,255,0.7)';
+        c.beginPath(); c.moveTo(-40, y - h / 2 + sk - 8); c.lineTo(W + 40, y - h / 2 - sk - 8); c.moveTo(-40, y + h / 2 + sk + 8); c.lineTo(W + 40, y + h / 2 - sk + 8); c.stroke();
+        c.translate(W / 2, y); c.rotate(Math.atan2(-2 * sk, W + 80));
+        let fs = 46;
+        const fam = 'Bungee, "Arial Black", Impact, sans-serif';
+        c.font = fs + 'px ' + fam;
+        while (fs > 16 && c.measureText(txt).width > W * 0.9) { fs -= 2; c.font = fs + 'px ' + fam; }
+        c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round';
+        c.lineWidth = fs * 0.22; c.strokeStyle = 'rgba(40,0,10,0.95)'; c.strokeText(txt, 0, -h * 0.08);
+        const tg = c.createLinearGradient(0, -h * 0.08 - fs * 0.5, 0, -h * 0.08 + fs * 0.5);
+        tg.addColorStop(0, '#fffbe6'); tg.addColorStop(0.5, '#ffe58c'); tg.addColorStop(1, '#eaa826');
+        c.fillStyle = tg; c.fillText(txt, 0, -h * 0.08);
+        let sf = Math.round(clamp(W * 0.036, 12, 16));
+        c.font = '700 ' + sf + 'px ' + FONT;
+        while (sf > 9 && c.measureText(sub).width > W * 0.82) { sf--; c.font = '700 ' + sf + 'px ' + FONT; }
+        c.lineWidth = 3; c.strokeStyle = 'rgba(40,0,10,0.9)'; c.strokeText(sub, 0, h * 0.3);
+        c.fillStyle = '#c9ffe0'; c.fillText(sub, 0, h * 0.3);
+        c.fillStyle = '#fff6c8';
+        golStar(c, -W * 0.43, -h * 0.34, 9 + 3 * Math.sin(tw * 7), tw);
+        golStar(c, W * 0.42, -h * 0.4, 7 + 3 * Math.sin(tw * 6 + 1), -tw);
+        golStar(c, W * 0.44, h * 0.3, 8 + 3 * Math.sin(tw * 8 + 2), tw * 1.3);
+        c.restore();
+      }
+
+      function golCineOverlay() {
+        const c = cine, T = c.t, fin = c.id === 'fin';
+        ctx.save();
+        if (!fin) {
+          if (T > 1.25 && T < 3.1) {
+            const inn = sEase(clamp((T - 1.25) / 0.28, 0, 1)), out = sEase(clamp((T - 2.75) / 0.3, 0, 1));
+            golBand('PRESENTES PARA TODOS!', 'TORRE DE PRESENTES · REGISTRANDO O DANO POR ' + GOL.ult.dur + 's', (inn - 1) + out);
+          }
+        } else {
+          if (T < 1.9) {
+            const a = clamp((1.9 - T) / 0.3, 0, 1);
+            ctx.globalAlpha = a;
+            label('DANO REGISTRADO', W / 2, H * 0.2, 13, '#ffe9a6', true);
+            label(short(c.g.rec), W / 2, H * 0.2 + 40, 36, 'gold', 'num', null, { age: T, big: true });
+            ctx.globalAlpha = 1;
+          }
+          if (T > 0.3 && T < 1.65) {
+            const inn = sEase(clamp((T - 0.3) / 0.28, 0, 1)), out = sEase(clamp((T - 1.3) / 0.3, 0, 1));
+            golBand('A TORRE CAI!', Math.round(GOL.ult.share * 100) + '% DO DANO REGISTRADO VOLTA EM PRESENTES', (inn - 1) + out);
+          }
+          if (T > 1.6 && T < c.tLast + 1.6) {
+            const a = clamp((T - 1.6) / 0.3, 0, 1) * (T > c.tLast + 1.2 ? clamp((c.tLast + 1.6 - T) / 0.4, 0, 1) : 1);
+            ctx.globalAlpha = a;
+            label('DANO DOS PRESENTES', W / 2, H * 0.78, 12, '#ffe9a6', true);
+            label(full(c.sum), W / 2, H * 0.78 + 36, Math.min(34, Math.round(W / 11.5)), 'gold', 'num', null, { age: T, big: true });
+            ctx.globalAlpha = 1;
+          }
+          if (T > c.tLast + 0.4 && T < c.dur - 0.1) {
+            const inn = sEase(clamp((T - c.tLast - 0.4) / 0.3, 0, 1)), out = sEase(clamp((T - (c.dur - 0.55)) / 0.4, 0, 1));
+            golBand('FELIZ NATAL!', 'GOLLA · SUPORTE DE NATAL', (inn - 1) + out, 0.26);
+          }
+        }
+        ctx.restore();
+      }
+
       function shadow(x, z, r, a) {
         const p = proj(x, 0, z);
         ctx.fillStyle = 'rgba(0, 0, 0, ' + a + ')';
@@ -4244,7 +4694,7 @@
         return cine.t < 0.3 ? ease(cine.t / 0.3) : cine.t < 1.05 ? 1 : cine.t < 1.3 ? 1 - ease((cine.t - 1.05) / 0.25) : 0;
       }
       function barAmount() {
-        if (cine && (cine.kind === 'sil' || cine.kind === 'kit')) return clamp(Math.min(cine.t / 0.3, (cine.dur - cine.t) / 0.3), 0, 1);
+        if (cine && (cine.kind === 'sil' || cine.kind === 'kit' || cine.kind === 'gol')) return clamp(Math.min(cine.t / 0.3, (cine.dur - cine.t) / 0.3), 0, 1);
         if (!cine || cine.kind !== 'nox') return 0;
         return cine.t < 0.2 ? cine.t / 0.2 : cine.t < 1.7 ? 1 : Math.max(0, (2 - cine.t) / 0.3);
       }
@@ -4252,6 +4702,7 @@
       function setView() {
         if (cine && cine.kind === 'sil') { silverCam(); return 0; }
         if (cine && cine.kind === 'kit') { kitCam(); return 0; }
+        if (cine && cine.kind === 'gol') { golCam(); return 0; }
         view.rot = 0; view.cr = 1; view.sr = 0;
         const k = zoomAmount();
         view.x = lerp(cam.x, player.x, k);
@@ -4355,14 +4806,15 @@
         ox = shake ? rnd(-1, 1) * shake * 9 * GRAF.tremor : 0;
         oy = shake ? rnd(-1, 1) * shake * 9 * GRAF.tremor : 0;
         const zoom = setView();
-        const sk = !!cine && cine.kind === 'sil', kk = !!cine && cine.kind === 'kit', sc = sk || kk;
+        const sk = !!cine && cine.kind === 'sil', kk = !!cine && cine.kind === 'kit', gk = !!cine && cine.kind === 'gol', sc = sk || kk || gk;
 
         ctx.fillStyle = '#0d1018'; ctx.fillRect(0, 0, W, H);
-        const roll = kk ? (cine.roll || 0) : 0;
+        const roll = (kk || gk) ? (cine.roll || 0) : 0;
         if (roll) { const zr = 1 + Math.abs(roll) * 1.9; ctx.translate(W / 2, H / 2); ctx.rotate(roll); ctx.scale(zr, zr); ctx.translate(-W / 2, -H / 2); }
         drawFloor();
         if (sk) silverCineGround();
         if (kk) kitCineGround();
+        if (gk) golCineGround();
         if (dim > 0) { ctx.fillStyle = 'rgba(5, 3, 10, ' + Math.min(0.55, dim * 1.4) + ')'; ctx.fillRect(0, 0, W, H); }
         if (zoom > 0) drawCloseBackdrop(zoom);
 
@@ -4403,7 +4855,7 @@
           bodies.push({ z: a.z - 0.02, f: () => drawBox(ctx, proj, a.x, 0, a.z, 1.05, a.pillarH, 1.05, a.yaw, '#b87a3d', 0.05, 0.95) });
         }
 
-        if (!sc) bodies.push({
+        if (!sc || (gk && cine.id === 'fin')) bodies.push({
           z: player.z,
           f: () => drawFighter(ctx, proj, st.active, player.x, player.y, player.z, 1.05, yaw, {
             squash: player.bump,
@@ -4461,7 +4913,7 @@
             }
           }
         }
-        if (!close && !sc) {
+        if (!close && (!sc || gk)) {
           if (xmasOn()) TREES.slice(0, gfx.q === 'baixa' ? 6 : TREES.length).forEach(([tx, tz, ts]) => bodies.push({ z: tz, x: tx, f: () => drawTree(ctx, proj, tx, tz, ts) }));
           if (timers.gfield > 0) {
             const age0 = time - st.golFieldAt;
@@ -4491,9 +4943,11 @@
         }
         if (sk) silverCineBodies(bodies);
         if (kk) kitCineBodies(bodies);
+        if (gk) golCineBodies(bodies);
         bodies.sort((a, b) => bodyDepth(a) - bodyDepth(b)).forEach(b => b.f());
         if (sk) silverCineFx();
         if (kk) kitCineFx();
+        if (gk) golCineFx();
 
         ctx.lineCap = 'round';
         for (const b of beams) {
@@ -4600,6 +5054,7 @@
         }
 
         ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+        if (gk) golCineOverlay();
         const bars = barAmount();
         if (bars > 0) {
           const h = H * 0.12 * bars;
@@ -4990,7 +5445,7 @@
       function updateHud() {
         hudFxFrame();
         const id = st.active, c = ROSTER[id], silEnh = id === 'sil' && silverEnhanced();
-        root.classList.toggle('cinema', !!cine && (cine.kind === 'sil' || cine.kind === 'kit' || cine.t < 1.7));
+        root.classList.toggle('cinema', !!cine && (cine.kind === 'sil' || cine.kind === 'kit' || cine.kind === 'gol' || cine.t < 1.7));
 
         skillBtns.forEach((b, i) => {
           let cd = 0, sec = '', cooling = false, hasChg = false;
@@ -5302,7 +5757,7 @@
         gol: { passive: 'Suporte All-Round: debuffa o inimigo e turbina qualquer nicho (DoT, Chain, crítico, taxa e dano). Seus debuffs contam para a passiva do Silver. Com a Golla na conta, o cenário de batalha ganha árvores de Natal e neve leve (dá para desligar em Opções).', basic: '×1 / ×1,25 / ×1,75 (enfeites arremessados)',
           s: ['Estala os dedos e abre um portal sobre o inimigo que derruba enfeites por ' + fx$('gvuln') + ': Vulnerabilidade (dano recebido +' + Math.round(GOL.vuln * 100) + '%), DEF −' + Math.round(GOL.def * 100) + '% (dano ×' + dec(0.5 + 0.5 * GOL.def, 1) + '), Exposto (dano recebido +' + Math.round(GOL.expo * 100) + '%, ×' + (1 + GOL.expo) + ') e Irrevogável (DoTs aplicam 2 vezes). Aplica ' + GOL.dots + ' stacks de cada DoT por ' + GOL.dotLeft + 's + golpe ×' + GOL.m.s1 + '.',
             'Campo de Natal (' + fx$('gfield') + '): duendes nas bordas do mapa e neve. Dano crítico +' + Math.round(GOL.field.cm * 100) + '%, taxa crítica +' + Math.round(GOL.field.cr * 100) + '%, dano de DoT +' + Math.round(GOL.field.dot * 100) + '%, recarga +' + Math.round(GOL.field.rec * 100) + '% e qualquer unidade causa Overbreak. Com Chain no time, força os Chains dos aliados a cada ' + dec(GOL.field.chainEvery, 1) + 's. Golpe ×' + GOL.m.s2 + '.',
-            'Registra todo o dano da equipe por ' + GOL.ult.dur + 's enquanto a Golla empilha presentes fora de campo (não dá para trocar para ela). Os efeitos das skills 1 e 2 ficam estendidos até a torre cair. Então os presentes caem e causam ' + Math.round(GOL.ult.share * 100) + '% do dano registrado; depois os buffs ficam +' + Math.round(GOL.amp * 100) + '% mais fortes por ' + GOL.ampDur + 's. Consome toda a energia.'] }
+            'Cinemática de abertura e de final. Registra todo o dano da equipe por ' + GOL.ult.dur + 's enquanto a Golla empilha presentes fora de campo (não dá para trocar para ela). Os efeitos das skills 1 e 2 ficam estendidos até a torre cair. Então os presentes caem e causam ' + Math.round(GOL.ult.share * 100) + '% do dano registrado; depois os buffs ficam +' + Math.round(GOL.amp * 100) + '% mais fortes por ' + GOL.ampDur + 's. Consome toda a energia.'] }
       };
 
       function openUnit(id) {
@@ -6114,14 +6569,11 @@
         const dt = Math.min(0.05, Math.max(0, (now - last) / 1000));
         last = now;
         const t = now / 1000;
-        if (cut && screen !== 'play') cut.kill();
         if (screen === 'play') {
-          if (!cut) {
-            update(dt, readInput());
-            Build.energyTick();
-            draw();
-            updateHud();
-          }
+          update(dt, readInput());
+          Build.energyTick();
+          draw();
+          updateHud();
         } else if (screen === 'menu' || screen === 'credits') {
           drawMenuScene(t, dt);
           if (screen === 'menu') drawNewsCard(t);
