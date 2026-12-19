@@ -142,139 +142,146 @@
         const tot = $('bdTotal'); tot.textContent = BTYPES.map(x => x.n + ' +' + Math.round(Build.get(bldId, x.k) * 100) + '%').join(' · ');
       }
 
-      // \u00e1udio procedural
+      // áudio: samples recortados dos arquivos de som do jogo (pasta sons/)
       const sfx = (() => {
-        let ac = null;
+        const BANCOS = { tap: 4, ok: 3, note: 7, drop: 6, hitL: 5, hitH: 4, kick: 1, sub: 2, ring: 1, zap: 6, glitch: 5, swish: 4, voc: 10, swell: 4, crackle: 4, tick: 3 };
+        let ac = null, master = null, carregando = false, vivos = 0;
+        const buf = {}, ultimo = {}, quando = {};
+        function decodificar(c, dados) {
+          return new Promise((ok, erro) => { const p = c.decodeAudioData(dados, ok, erro); if (p && p.catch) p.catch(erro); });
+        }
+        function carregar(c) {
+          if (carregando) return;
+          carregando = true;
+          Object.keys(BANCOS).forEach(b => {
+            for (let i = 1; i <= BANCOS[b]; i++) {
+              const nome = b + i;
+              Promise.resolve().then(() => { const t = atob((window.SONS || {})[nome] || ''); const u = new Uint8Array(t.length); for (let k = 0; k < t.length; k++) u[k] = t.charCodeAt(k); return decodificar(c, u.buffer); }).then(x => { buf[nome] = x; }).catch(() => {});
+            }
+          });
+        }
         function ensure() {
           if (save.muted) return null;
           if (!ac) {
             const Ctx = window.AudioContext || window.webkitAudioContext;
             if (!Ctx) return null;
             ac = new Ctx();
+            const comp = ac.createDynamicsCompressor();
+            comp.threshold.value = -14; comp.knee.value = 12; comp.ratio.value = 5; comp.attack.value = 0.004; comp.release.value = 0.16;
+            master = ac.createGain(); master.gain.value = 0.9;
+            master.connect(comp); comp.connect(ac.destination);
+            carregar(ac);
           }
           if (ac.state === 'suspended') ac.resume().catch(() => {});
           return ac;
         }
-        function tone(type, f0, f1, dur, gainVal, delay) {
+        // toca um som do banco. o: g volume, r velocidade (altura), d atraso em s, i variação fixa, lo/hi faixa de variações, j sorteio de altura
+        function play(banco, o) {
+          o = o || {};
           const c = ensure();
           if (!c) return;
-          const t0 = c.currentTime + (delay || 0);
-          const osc = c.createOscillator();
-          const g = c.createGain();
-          osc.type = type;
-          osc.frequency.setValueAtTime(f0, t0);
-          if (f1 !== f0) osc.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t0 + dur);
-          g.gain.setValueAtTime(0.0001, t0);
-          g.gain.linearRampToValueAtTime(gainVal, t0 + 0.008);
-          g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
-          osc.connect(g).connect(c.destination);
-          osc.start(t0);
-          osc.stop(t0 + dur + 0.02);
-        }
-        function noise(dur, gainVal, delay, hpFreq) {
-          const c = ensure();
-          if (!c) return;
-          const t0 = c.currentTime + (delay || 0);
-          const len = Math.max(1, Math.floor(c.sampleRate * dur));
-          const buf = c.createBuffer(1, len, c.sampleRate);
-          const data = buf.getChannelData(0);
-          for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+          const n = BANCOS[banco];
+          const lo = o.lo || 1, hi = Math.min(o.hi || n, n);
+          let i = o.i != null ? o.i : lo + Math.floor(Math.random() * (hi - lo + 1));
+          if (o.i == null && hi > lo && i === ultimo[banco]) i = i < hi ? i + 1 : lo;
+          ultimo[banco] = i;
+          const b = buf[banco + i];
+          if (!b) return;
+          const agora = c.currentTime;
+          if (!o.d) {
+            if (quando[banco] != null && agora - quando[banco] < (o.gap != null ? o.gap : 0.03)) return;
+            quando[banco] = agora;
+          }
+          if (vivos > 28) return;
           const src = c.createBufferSource();
-          src.buffer = buf;
-          const filt = c.createBiquadFilter();
-          filt.type = 'highpass';
-          filt.frequency.setValueAtTime(hpFreq || 900, t0);
+          src.buffer = b;
+          const j = o.j != null ? o.j : 0.05;
+          src.playbackRate.value = (o.r || 1) * (1 + (Math.random() * 2 - 1) * j);
           const g = c.createGain();
-          g.gain.setValueAtTime(gainVal, t0);
-          g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
-          src.connect(filt).connect(g).connect(c.destination);
-          src.start(t0);
+          g.gain.value = o.g != null ? o.g : 0.6;
+          src.connect(g).connect(master);
+          vivos++;
+          src.onended = () => { vivos--; };
+          src.start(agora + (o.d || 0));
         }
         return {
           isEnabled: () => !save.muted,
           toggle() {
             save.muted = !save.muted;
             persist();
-            if (!save.muted) this.ui();
+            if (!save.muted) this.ok();
             return !save.muted;
           },
           unlock() { ensure(); },
-          ui() { tone('triangle', 520, 660, 0.045, 0.06); },
+          // menus
+          ui() { play('tap', { g: 0.55, r: 1, j: 0.04, gap: 0.04 }); },
+          ok() { play('ok', { g: 0.5, r: 1, j: 0.03 }); },
+          nav() { play('ok', { g: 0.5, r: 1.12, j: 0.02 }); play('swish', { g: 0.16, r: 1.25, d: 0.02, j: 0.05 }); },
+          back() { play('tick', { g: 0.95, r: 0.9 }); play('tap', { g: 0.35, r: 0.8, d: 0.02 }); },
+          // golpes
           hit(heavy, crit) {
-            const j = 0.92 + Math.random() * 0.16;
-            tone(heavy ? 'sawtooth' : 'triangle', (heavy ? 180 : 280) * j, (heavy ? 52 : 95) * j, heavy ? 0.13 : 0.07, heavy ? 0.11 : 0.075);
-            if (crit) tone('square', 980 * j, 1480 * j, 0.06, 0.055, 0.01);
+            if (heavy) { play('hitH', { g: 0.62, r: 1, j: 0.08, gap: 0.05 }); play('sub', { i: 2, g: 0.11, r: 1.1, d: 0.005 }); }
+            else play('hitL', { g: 0.5, r: 1, j: 0.1, gap: 0.04 });
+            if (crit) { play('ring', { g: 0.22, r: 1.6, d: 0.01, j: 0.03 }); play('zap', { lo: 1, hi: 3, g: 0.22, r: 1.2, d: 0.012 }); }
           },
+          // fuzil (zap + percussão seca)
           rifle(heavy) {
-            const j = 0.94 + Math.random() * 0.12;
-            noise(heavy ? 0.14 : 0.07, heavy ? 0.12 : 0.07, 0, heavy ? 700 : 1400);
-            tone('sawtooth', (heavy ? 520 : 880) * j, (heavy ? 75 : 140) * j, heavy ? 0.16 : 0.08, heavy ? 0.11 : 0.075);
+            if (heavy) { play('zap', { lo: 1, hi: 3, g: 0.5, r: 0.78, j: 0.06 }); play('hitH', { g: 0.5, r: 1.05, d: 0.004 }); }
+            else { play('zap', { lo: 1, hi: 3, g: 0.4, r: 1.05, j: 0.08 }); play('hitL', { g: 0.22, r: 1.2, d: 0.003 }); }
           },
+          // foice (ar e vocal granular)
           scythe(heavy) {
-            const j = 0.92 + Math.random() * 0.16;
-            noise(heavy ? 0.12 : 0.06, heavy ? 0.1 : 0.06, 0, 2200);
-            tone('sawtooth', (heavy ? 1280 : 1650) * j, (heavy ? 320 : 520) * j, heavy ? 0.15 : 0.09, heavy ? 0.09 : 0.065);
-            tone('triangle', (heavy ? 640 : 880) * j, 220 * j, 0.11, 0.05, 0.02);
+            play('swish', { lo: 1, hi: 2, g: heavy ? 0.5 : 0.36, r: heavy ? 0.85 : 1.15, j: 0.06 });
+            play('glitch', { lo: 1, hi: 3, g: heavy ? 0.3 : 0.2, r: heavy ? 0.9 : 1.2, d: 0.015 });
+            if (heavy) play('voc', { lo: 3, hi: 5, g: 0.16, r: 1.3, d: 0.02 });
           },
-          link() {
-            tone('sine', 587, 880, 0.18, 0.075, 0);
-            tone('triangle', 880, 1174, 0.22, 0.065, 0.04);
-            tone('sine', 1174, 1760, 0.28, 0.055, 0.08);
-          },
-          quickswap() {
-            tone('sine', 1046, 1568, 0.11, 0.09, 0);
-            tone('triangle', 1568, 2093, 0.15, 0.08, 0.04);
-          },
-          overbreak() {
-            noise(0.32, 0.16, 0, 1800);
-            tone('sawtooth', 120, 36, 0.42, 0.16, 0);
-            tone('square', 1174, 2349, 0.22, 0.085, 0.02);
-            tone('triangle', 1568, 3136, 0.28, 0.08, 0.06);
-            tone('sine', 2093, 1046, 0.32, 0.07, 0.1);
-          },
-          skill() {
-            tone('sawtooth', 320, 620, 0.11, 0.08);
-            tone('triangle', 640, 420, 0.12, 0.05, 0.04);
-          },
-          swap() {
-            tone('sine', 380, 760, 0.09, 0.07);
-            tone('triangle', 760, 1020, 0.07, 0.045, 0.03);
-          },
-          ultSlash() {
-            const j = 0.9 + Math.random() * 0.25;
-            tone('sawtooth', 720 * j, 180 * j, 0.09, 0.085);
-          },
+          // lâmina (metálico: zap agudo + anel)
           blade(heavy) {
-            const j = 0.92 + Math.random() * 0.16;
-            noise(heavy ? 0.14 : 0.07, heavy ? 0.1 : 0.06, 0, 2600);
-            tone('sawtooth', (heavy ? 1500 : 1900) * j, (heavy ? 380 : 620) * j, heavy ? 0.16 : 0.09, heavy ? 0.075 : 0.055);
-            tone('triangle', (heavy ? 900 : 1300) * j, 300 * j, 0.1, 0.045, 0.015);
+            play('swish', { lo: 3, hi: 4, g: heavy ? 0.42 : 0.3, r: heavy ? 0.9 : 1.3, j: 0.06 });
+            play('zap', { lo: 4, hi: 6, g: heavy ? 0.42 : 0.3, r: heavy ? 0.9 : 1.25, d: 0.01 });
+            if (heavy) play('ring', { g: 0.2, r: 1.3, d: 0.02 });
           },
-          stab() { noise(0.1, 0.12, 0, 1200); tone('sawtooth', 220, 60, 0.18, 0.12); tone('square', 1900, 700, 0.1, 0.05, 0.01); },
-          whoosh() { noise(0.2, 0.05, 0, 600); tone('sine', 300, 900, 0.18, 0.04); },
+          // habilidades e trocas
+          link() {
+            play('note', { i: 3, g: 0.4, r: 1, j: 0.01 }); play('note', { i: 5, g: 0.38, r: 1, d: 0.06, j: 0.01 }); play('note', { i: 7, g: 0.36, r: 1, d: 0.12, j: 0.01 });
+            play('voc', { lo: 1, hi: 4, g: 0.26, r: 1.2, d: 0.03 });
+          },
+          quickswap() { play('note', { i: 5, g: 0.45, j: 0.01 }); play('note', { i: 7, g: 0.4, d: 0.045, j: 0.01 }); play('tick', { g: 0.3, d: 0.01 }); },
+          swap() { play('ok', { g: 0.42, r: 1.2, j: 0.02 }); play('tick', { g: 0.6, d: 0.01 }); },
+          skill() { play('glitch', { lo: 1, hi: 5, g: 0.4, r: 1.1 }); play('voc', { lo: 1, hi: 10, g: 0.2, r: 1.4, d: 0.015 }); play('ok', { g: 0.22, r: 1.3, d: 0.02 }); },
+          overbreak() {
+            play('sub', { i: 1, g: 0.5, r: 0.95 });
+            play('glitch', { lo: 1, hi: 5, g: 0.45, r: 0.9, d: 0.01 });
+            play('ring', { g: 0.4, r: 1.2, d: 0.03 });
+            play('voc', { lo: 5, hi: 10, g: 0.35, r: 0.8, d: 0.04 });
+            play('note', { i: 7, g: 0.4, d: 0.12 });
+          },
+          ultSlash() { play('zap', { g: 0.38, r: 1, j: 0.14, gap: 0.04 }); play('swish', { g: 0.14, r: 1.4, d: 0.01 }); },
+          stab() { play('kick', { g: 0.75, r: 1 }); play('zap', { lo: 4, hi: 6, g: 0.4, r: 0.8, d: 0.006 }); play('glitch', { lo: 1, hi: 5, g: 0.2, r: 0.85, d: 0.02 }); },
+          whoosh() { play('swish', { g: 0.3, r: 0.95, j: 0.12, gap: 0.06 }); },
           reawake() {
-            tone('sine', 220, 440, 0.5, 0.07); tone('triangle', 330, 880, 0.55, 0.06, 0.1);
-            tone('sine', 660, 1760, 0.6, 0.05, 0.25); noise(0.4, 0.05, 0.3, 3000);
+            play('swell', { lo: 1, hi: 4, g: 0.5, r: 1, j: 0.03 });
+            play('voc', { lo: 1, hi: 10, g: 0.4, r: 1, d: 0.12, j: 0.03 });
+            play('note', { i: 6, g: 0.3, d: 0.28 }); play('ring', { g: 0.28, r: 1.15, d: 0.3 });
           },
-          rumble() { noise(0.5, 0.1, 0, 200); tone('sawtooth', 70, 30, 0.5, 0.14); },
-          shatter() { noise(0.3, 0.14, 0, 2400); tone('square', 2200, 600, 0.14, 0.05); tone('triangle', 1500, 400, 0.2, 0.05, 0.03); },
-          drop(i) { tone('sine', 1100 + (i % 6) * 70, 380, 0.09, 0.04); },
-          bells(n) { const f = [1318, 1568, 1760, 2093, 1760, 1568]; for (let i = 0; i < (n || 6); i++) { tone('sine', f[i % 6], f[i % 6] * 0.99, 0.32, 0.045, i * 0.07); tone('triangle', f[i % 6] * 2, f[i % 6] * 2, 0.16, 0.018, i * 0.07); } },
+          rumble() { play('sub', { i: 1, g: 0.42, r: 1, j: 0.04, gap: 0.12 }); play('swell', { lo: 1, hi: 4, g: 0.22, r: 0.6, d: 0.02 }); },
+          shatter() { play('crackle', { lo: 1, hi: 4, g: 0.6, r: 1.1 }); play('glitch', { lo: 1, hi: 5, g: 0.38, r: 1.15, d: 0.005 }); play('tick', { g: 0.65, d: 0.03 }); },
+          drop(i) { play('drop', { i: 1 + (i % 6 + 6) % 6, g: 0.3, r: 1 + (Math.floor(i / 6) % 3) * 0.06, j: 0.02, gap: 0.025 }); },
+          bells(n) { const f = [3, 4, 5, 6, 5, 4]; for (let i = 0; i < (n || 6); i++) play('note', { i: f[i % 6], g: 0.34, r: 1, d: i * 0.07, j: 0.005 }); },
           cap() {
-            tone('sawtooth', 140, 42, 0.26, 0.14);
-            tone('square', 880, 1320, 0.18, 0.08, 0.02);
-            tone('triangle', 1320, 1760, 0.22, 0.07, 0.06);
+            play('kick', { g: 0.85, r: 0.95 });
+            play('sub', { i: 2, g: 0.38, r: 0.95, d: 0.005 });
+            play('ring', { g: 0.3, r: 1.1, d: 0.02 });
+            play('glitch', { lo: 1, hi: 5, g: 0.26, r: 0.9, d: 0.03 });
           },
           gacha(stars) {
             if (stars === 5) {
-              tone('triangle', 523, 784, 0.18, 0.09, 0);
-              tone('triangle', 659, 1046, 0.22, 0.09, 0.09);
-              tone('sine', 1046, 1568, 0.34, 0.08, 0.18);
+              play('note', { i: 3, g: 0.45, j: 0.005 }); play('note', { i: 5, g: 0.45, d: 0.09, j: 0.005 }); play('note', { i: 7, g: 0.48, d: 0.18, j: 0.005 });
+              play('ring', { g: 0.36, r: 1, d: 0.18 }); play('voc', { lo: 1, hi: 4, g: 0.28, d: 0.2 });
             } else if (stars === 4) {
-              tone('triangle', 440, 660, 0.14, 0.075, 0);
-              tone('triangle', 660, 880, 0.16, 0.07, 0.08);
+              play('note', { i: 2, g: 0.42, j: 0.005 }); play('note', { i: 5, g: 0.4, d: 0.08, j: 0.005 });
             } else {
-              tone('sine', 360, 480, 0.11, 0.06);
+              play('ok', { g: 0.4, r: 0.9, j: 0.02 });
             }
           }
         };
@@ -5252,7 +5259,7 @@
         sfx.ui(); save.opts.numFont = b.dataset.numfont; persist(); renderOptions();
       }));
       document.querySelectorAll('[data-go]').forEach(b => b.addEventListener('click', () => {
-        sfx.ui();
+        sfx.nav();
         go(b.dataset.go);
       }));
 
@@ -5819,7 +5826,7 @@
           + '<div class="ust"><span class="cpt">Cópias ' + cop(id) + '/' + COPIA.max + ' ' + copStars(cop(id) || 0) + ' · dano +' + Math.round(cop(id) * COPIA.dano * 100) + '% · kit +' + Math.round(cop(id) * COPIA.kit * 100) + '%</span><span>ATK ' + c.atk + '</span><span>Crítico base 30% · ×1,5</span><span>Básico: ' + inf.basic + '</span></div>'
           + '<div class="sk"><em>Passiva / Função</em><p>' + inf.passive + '</p></div>' + sk;
         el.classList.add('open');
-        $('uiBack').addEventListener('click', () => { sfx.ui(); el.classList.remove('open'); });
+        $('uiBack').addEventListener('click', () => { sfx.back(); el.classList.remove('open'); });
       }
 
       function refreshTeamScreen() {
@@ -6051,7 +6058,7 @@
         $('gpList').textContent = linhas.join('\n');
         $('gpanel').hidden = false;
       }
-      $('gpClose').addEventListener('click', () => { sfx.ui(); $('gpanel').hidden = true; });
+      $('gpClose').addEventListener('click', () => { sfx.back(); $('gpanel').hidden = true; });
       $('btRates').addEventListener('click', () => {
         const b = curBanner();
         painel(TXT.taxas, ['5★  6%', '4★  20%', '3★  74%', '', TXT.garantia(PITY),
@@ -6060,7 +6067,7 @@
       });
       $('btHist').addEventListener('click', () => painel(TXT.historico, save.hist.length ? save.hist.map(r =>
         '★'.repeat(r.s) + '  ' + (r.id && ROSTER[r.id] ? ROSTER[r.id].name : r.s === 4 ? 'Núcleo' : 'Fragmento') + '  (' + r.b + ', ' + new Date(r.d).toLocaleDateString('pt-BR') + ')') : [TXT.vazio]));
-      $('closePull').addEventListener('click', () => { sfx.ui(); closePull(); });
+      $('closePull').addEventListener('click', () => { sfx.back(); closePull(); });
       $('toTeam').addEventListener('click', () => { sfx.ui(); closePull(); go('team'); });
       document.querySelectorAll('[data-pull]').forEach(b => b.addEventListener('click', () => { if (startPull(+b.dataset.pull) !== false) persist(); }));
 

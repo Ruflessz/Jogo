@@ -3,7 +3,8 @@ const ARQUIVOS = ['./', 'index.html', 'manifest.json', 'estilo.css', 'bodoni.wof
   'strings.js', 'constantes.js', 'personagens.js', 'graficos.js', 'nuvem.js', 'sistemas.js', 'sistemas.css', 'menu-mare.css', 'menu-mare.js', 'jogo.js',
   'icon-192.png', 'icon-512.png',
   'bungee-latin-400-normal.woff2',
-  'barlow-semi-condensed-latin-600-normal.woff2', 'barlow-semi-condensed-latin-700-normal.woff2', 'barlow-semi-condensed-latin-700-italic.woff2'];
+  'barlow-semi-condensed-latin-600-normal.woff2', 'barlow-semi-condensed-latin-700-normal.woff2', 'barlow-semi-condensed-latin-700-italic.woff2',
+  'sons.js'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(ARQUIVOS.map(u => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting()));
